@@ -1,3 +1,4 @@
+import ast
 import re
 import time
 import httpx
@@ -155,12 +156,9 @@ class WorkflowExecutor:
         return {"expression": expression, "result": result}
 
     def _safe_eval(self, expression: str) -> bool:
-        dangerous = {"import", "exec", "eval", "__", "open", "os", "sys", "subprocess", "compile", "globals", "locals"}
-        for kw in dangerous:
-            if kw in expression:
-                raise ValueError(f"Unsafe expression: contains '{kw}'")
+        translated = expression.replace("true", "True").replace("false", "False").replace("null", "None")
         try:
-            return bool(eval(expression, {"__builtins__": {}}, {"true": True, "false": False, "null": None}))
+            return bool(ast.literal_eval(translated))
         except Exception as exc:
             raise ValueError(f"Cannot evaluate '{expression}': {exc}") from exc
 
