@@ -1,16 +1,19 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { LayoutDashboard, GitBranch, History, Menu, Zap } from "lucide-react";
+import { LayoutDashboard, GitBranch, History, KeyRound, LogOut, Menu, Zap } from "lucide-react";
+import { useAuth } from "../auth";
 
 const navItems = [
   { path: "/", label: "Dashboard", icon: LayoutDashboard, exact: true },
   { path: "/workflows", label: "Workflows", icon: GitBranch, exact: false },
   { path: "/executions", label: "Executions", icon: History, exact: false },
+  { path: "/variables", label: "Variables", icon: KeyRound, exact: false },
 ];
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const { username, authEnabled, signOut } = useAuth();
 
   const isActive = (path: string, exact: boolean) =>
     exact ? location.pathname === path : location.pathname.startsWith(path);
@@ -52,7 +55,15 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="p-4 border-t border-slate-100">
-          <p className="text-xs text-slate-400">AutoLogik v1.0.0</p>
+          {authEnabled && (
+            <div className="flex items-center justify-between mb-2">
+              <span className="text-sm text-slate-600 truncate">{username}</span>
+              <button onClick={signOut} title="Sign out" className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <LogOut className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+          <p className="text-xs text-slate-400">AutoLogik v2.0.0</p>
         </div>
       </aside>
 

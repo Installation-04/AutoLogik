@@ -3,6 +3,7 @@ const STATUS_MAP: Record<string, { label: string; cls: string }> = {
   failed: { label: "Failed", cls: "bg-red-50 text-red-700 ring-red-600/20" },
   running: { label: "Running", cls: "bg-blue-50 text-blue-700 ring-blue-600/20" },
   pending: { label: "Pending", cls: "bg-yellow-50 text-yellow-700 ring-yellow-600/20" },
+  cancelled: { label: "Cancelled", cls: "bg-slate-100 text-slate-600 ring-slate-500/20" },
   stopped: { label: "Stopped", cls: "bg-slate-100 text-slate-600 ring-slate-500/20" },
   condition_false: { label: "Stopped (condition)", cls: "bg-orange-50 text-orange-700 ring-orange-600/20" },
   skipped: { label: "Skipped", cls: "bg-slate-50 text-slate-500 ring-slate-400/20" },

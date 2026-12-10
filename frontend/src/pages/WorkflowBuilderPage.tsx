@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { Plus, Trash2, ChevronUp, ChevronDown, Save, ArrowLeft } from "lucide-react";
-import { workflowsApi } from "../api/client";
-import type { Step } from "../types";
+import { Plus, Trash2, ChevronUp, ChevronDown, Save, ArrowLeft, Copy, RefreshCw } from "lucide-react";
+import { errorMessage, workflowsApi } from "../api/client";
+import type { Step, StepType, TriggerType } from "../types";
 
 const STEP_TYPES = [
   { value: "http_request", label: "HTTP Request" },
@@ -11,6 +11,15 @@ const STEP_TYPES = [
   { value: "notification", label: "Notification" },
   { value: "transform", label: "Transform" },
   { value: "wait", label: "Wait" },
+  { value: "email", label: "Email (SMTP)" },
+];
+
+const CRON_PRESETS = [
+  { label: "Every minute", cron: "* * * * *" },
+  { label: "Every 5 min", cron: "*/5 * * * *" },
+  { label: "Hourly", cron: "0 * * * *" },
+  { label: "Daily 08:00", cron: "0 8 * * *" },
+  { label: "Weekdays 09:00", cron: "0 9 * * 1-5" },
 ];
 
 const TRIGGER_TYPES = [
@@ -27,6 +36,7 @@ function defaultConfig(type: string): Record<string, unknown> {
     case "notification": return { title: "", message: "", channel: "default" };
     case "transform": return { operations: [] };
     case "wait": return { duration_ms: 1000 };
+    case "email": return { to: "", subject: "", body: "" };
     default: return {};
   }
 }
@@ -82,6 +92,17 @@ function StepConfig({
             rows={3}
             className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+          <textarea
+            value={Object.keys((config.headers as object) || {}).length ? JSON.stringify(config.headers, null, 2) : ""}
+            onChange={(e) => { try { set("headers", JSON.parse(e.target.value || "{}")); } catch { /* keep typing */ } }}
+            placeholder='Headers (JSON), e.g. {"Authorization": "Bearer {{vars.API_TOKEN}}"}'
+            rows={2}
+            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <label className="flex items-center gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={Boolean(config.fail_on_error)} onChange={(e) => set("fail_on_error", e.target.checked)} />
+            Fail the step on HTTP 4xx/5xx
+          </label>
           <div className="flex items-center gap-2">
             <label className="text-sm text-slate-500">Timeout:</label>
             <input
@@ -162,11 +183,30 @@ function StepConfig({
             className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
           <input
+            value={(config.webhook_url as string) || ""}
+            onChange={(e) => set("webhook_url", e.target.value)}
+            placeholder="Incoming webhook URL (Slack/Teams/Discord) — optional, e.g. {{vars.ALERT_WEBHOOK_URL}}"
+            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
+          />
+          <input
             value={(config.channel as string) || "default"}
             onChange={(e) => set("channel", e.target.value)}
             placeholder="Channel (e.g. default, slack, email)"
             className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
+        </div>
+      );
+
+    case "email":
+      return (
+        <div className="space-y-3">
+          {(["to", "subject"] as const).map((k) => (
+            <input key={k} value={(config[k] as string) || ""} onChange={(e) => set(k, e.target.value)} placeholder={k === "to" ? "Recipient (supports {{templates}})" : "Subject"}
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          ))}
+          <textarea value={(config.body as string) || ""} onChange={(e) => set("body", e.target.value)} placeholder="Message body" rows={3}
+            className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm resize-none focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <p className="text-xs text-slate-400">Requires the AUTOLOGIK_SMTP_* environment variables on the server.</p>
         </div>
       );
 
@@ -198,7 +238,8 @@ export default function WorkflowBuilderPage() {
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
-  const [triggerType, setTriggerType] = useState<"manual" | "webhook" | "schedule">("manual");
+  const [triggerType, setTriggerType] = useState<TriggerType>("manual");
+  const [webhookPath, setWebhookPath] = useState<string | null>(null);
   const [triggerConfig, setTriggerConfig] = useState<Record<string, unknown>>({});
   const [steps, setSteps] = useState<Step[]>([]);
   const [loading, setLoading] = useState(isEdit);
@@ -212,6 +253,7 @@ export default function WorkflowBuilderPage() {
         setDescription(wf.description || "");
         setTriggerType(wf.trigger_type);
         setTriggerConfig(wf.trigger_config);
+        setWebhookPath(wf.webhook_path ?? null);
         setSteps(wf.steps);
       }).finally(() => setLoading(false));
     }
@@ -221,7 +263,7 @@ export default function WorkflowBuilderPage() {
     const type = "log";
     setSteps((prev) => [
       ...prev,
-      { id: `step-${Date.now()}`, name: "New Step", type, config: defaultConfig(type) },
+      { id: `step-${crypto.randomUUID().slice(0, 8)}`, name: "New Step", type, config: defaultConfig(type) },
     ]);
   }
 
@@ -266,8 +308,7 @@ export default function WorkflowBuilderPage() {
       }
       navigate("/workflows");
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? "Save failed";
-      alert(msg);
+      alert(errorMessage(e, "Save failed"));
     } finally {
       setSaving(false);
     }
@@ -326,7 +367,7 @@ export default function WorkflowBuilderPage() {
           {TRIGGER_TYPES.map((t) => (
             <button
               key={t.value}
-              onClick={() => setTriggerType(t.value as "manual" | "webhook" | "schedule")}
+              onClick={() => setTriggerType(t.value as TriggerType)}
               className={`p-3 rounded-lg border text-left transition-colors ${
                 triggerType === t.value
                   ? "border-blue-400 bg-blue-50"
@@ -342,22 +383,47 @@ export default function WorkflowBuilderPage() {
         </div>
 
         {triggerType === "schedule" && (
-          <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Cron Expression</label>
+          <div className="space-y-2">
+            <label className="block text-sm font-medium text-slate-700">Cron expression</label>
             <input
               value={(triggerConfig.cron as string) || ""}
               onChange={(e) => setTriggerConfig({ ...triggerConfig, cron: e.target.value })}
               placeholder="*/5 * * * *  (every 5 minutes)"
               className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
+            <div className="flex flex-wrap gap-1.5">
+              {CRON_PRESETS.map((p) => (
+                <button key={p.cron} type="button" onClick={() => setTriggerConfig({ ...triggerConfig, cron: p.cron })}
+                  className="px-2.5 py-1 text-xs rounded-full border border-slate-200 text-slate-600 hover:bg-slate-50">{p.label}</button>
+              ))}
+            </div>
+            <label className="block text-sm font-medium text-slate-700 pt-1">Timezone</label>
+            <input
+              value={(triggerConfig.timezone as string) || ""}
+              onChange={(e) => setTriggerConfig({ ...triggerConfig, timezone: e.target.value })}
+              placeholder="UTC (default) — e.g. America/Toronto"
+              className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <p className="text-xs text-slate-400">Workflow must be active to fire. Fields: minute hour day-of-month month day-of-week.</p>
           </div>
         )}
 
         {triggerType === "webhook" && (
-          <p className="text-sm text-slate-500 bg-slate-50 p-3 rounded-lg border border-slate-200">
-            After saving, you can trigger this workflow via a POST request to{" "}
-            <code className="font-mono text-blue-600">/api/workflows/&#123;id&#125;/run</code>.
-          </p>
+          <div className="text-sm bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+            {webhookPath ? (
+              <>
+                <p className="text-slate-500">Send a GET/POST/PUT request to this secret URL (body available as <code className="font-mono">{"{{input.body}}"}</code>):</p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 font-mono text-xs text-blue-700 break-all">{window.location.origin}{webhookPath}</code>
+                  <button type="button" title="Copy" onClick={() => navigator.clipboard.writeText(window.location.origin + webhookPath)} className="p-1.5 text-slate-400 hover:text-slate-700"><Copy className="w-4 h-4" /></button>
+                  <button type="button" title="Regenerate (invalidates the old URL)" onClick={async () => { if (id && confirm("Invalidate the current URL?")) setWebhookPath((await workflowsApi.rotateWebhook(id)).webhook_path ?? null); }} className="p-1.5 text-slate-400 hover:text-slate-700"><RefreshCw className="w-4 h-4" /></button>
+                </div>
+                <p className="text-xs text-slate-400">Add <code>?wait=true</code> to get the final status in the response.</p>
+              </>
+            ) : (
+              <p className="text-slate-500">Save the workflow to get its secret webhook URL.</p>
+            )}
+          </div>
         )}
       </section>
 
@@ -394,7 +460,7 @@ export default function WorkflowBuilderPage() {
                   />
                   <select
                     value={step.type}
-                    onChange={(e) => updateStep(i, { type: e.target.value as Step["type"] })}
+                    onChange={(e) => updateStep(i, { type: e.target.value as StepType })}
                     className="text-xs px-2 py-1 border border-slate-200 rounded bg-white focus:outline-none"
                   >
                     {STEP_TYPES.map((t) => (
@@ -428,12 +494,29 @@ export default function WorkflowBuilderPage() {
                 </div>
 
                 {/* Step config */}
-                <div className="p-4">
+                <div className="p-4 space-y-3">
                   <StepConfig
                     type={step.type}
                     config={step.config}
                     onChange={(c) => updateStep(i, { config: c })}
                   />
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 pt-3 border-t border-slate-100 text-xs text-slate-500">
+                    <label className="flex items-center gap-1.5">
+                      Retries
+                      <input type="number" min={0} max={5} value={step.retries ?? 0}
+                        onChange={(e) => updateStep(i, { retries: Math.max(0, Math.min(5, Number(e.target.value))) })}
+                        className="w-14 px-2 py-1 border border-slate-200 rounded" />
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={Boolean(step.continue_on_error)} onChange={(e) => updateStep(i, { continue_on_error: e.target.checked })} />
+                      Continue on error
+                    </label>
+                    <label className="flex items-center gap-1.5">
+                      <input type="checkbox" checked={step.enabled !== false} onChange={(e) => updateStep(i, { enabled: e.target.checked })} />
+                      Enabled
+                    </label>
+                    <span className="text-slate-400 ml-auto font-mono" title="Reference outputs as {{steps.ID.field}}">id: {step.id}</span>
+                  </div>
                 </div>
               </div>
             ))}

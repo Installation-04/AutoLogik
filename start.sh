@@ -1,34 +1,35 @@
 #!/usr/bin/env bash
-set -e
+# Usage: ./start.sh          development (hot reload, UI on :5173, API on :8000)
+#        ./start.sh --prod   production-style (built UI served by the API on :8000)
+set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 cd "$ROOT"
 
 echo "=== AutoLogik ==="
-
-# Backend
 echo "→ Installing Python dependencies..."
-pip install -r requirements.txt -q
+python3 -m pip install -r requirements.txt -q
 
-echo "→ Starting backend on http://localhost:8000 ..."
-uvicorn backend.main:app --reload --host 0.0.0.0 --port 8000 &
-BACKEND_PID=$!
+if [[ "${1:-}" == "--prod" ]]; then
+  echo "→ Building frontend..."
+  (cd frontend && npm ci --silent && npm run build --silent)
+  echo "→ AutoLogik on http://localhost:8000  (docs: /docs)"
+  exec python3 -m uvicorn backend.main:app --host 0.0.0.0 --port 8000
+fi
 
-# Frontend
+PIDS=()
+cleanup() { kill "${PIDS[@]}" 2>/dev/null || true; echo "Stopped."; }
+trap cleanup EXIT INT TERM
+
+python3 -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000 &
+PIDS+=($!)
+
 echo "→ Installing frontend dependencies..."
-cd frontend
-npm install --silent
-
-echo "→ Starting frontend on http://localhost:5173 ..."
-npm run dev &
-FRONTEND_PID=$!
+(cd frontend && npm install --silent && exec npm run dev) &
+PIDS+=($!)
 
 echo ""
-echo "  Backend:  http://localhost:8000"
-echo "  Frontend: http://localhost:5173"
+echo "  UI:       http://localhost:5173"
 echo "  API docs: http://localhost:8000/docs"
-echo ""
-echo "Press Ctrl+C to stop"
-
-trap 'kill $BACKEND_PID $FRONTEND_PID 2>/dev/null; echo "Stopped."' EXIT
+echo "  Ctrl+C to stop"
 wait

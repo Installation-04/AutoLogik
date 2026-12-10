@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, ChevronDown, ChevronRight } from "lucide-react";
-import { executionsApi } from "../api/client";
-import type { Execution, StepResult } from "../types";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { ArrowLeft, ChevronDown, ChevronRight, RotateCw, Square } from "lucide-react";
+import { errorMessage, executionsApi } from "../api/client";
+import { usePolling } from "../hooks";
+import { isActive, type Execution, type StepResult } from "../types";
 import StatusBadge from "../components/StatusBadge";
 
 function fmt(ms: number | undefined | null) {
@@ -30,6 +31,7 @@ function StepRow({ step, index }: { step: StepResult; index: number }) {
           <p className="text-sm font-medium text-slate-900">{step.step_name}</p>
           <p className="text-xs text-slate-400">{step.step_type}</p>
         </div>
+        {(step.attempts ?? 1) > 1 && <span className="text-xs text-amber-600">{step.attempts} attempts</span>}
         {duration && <span className="text-xs text-slate-400 tabular-nums">{duration}</span>}
         <StatusBadge status={step.status} size="sm" />
       </button>
@@ -59,10 +61,19 @@ export default function ExecutionDetailPage() {
   const { id } = useParams<{ id: string }>();
   const [execution, setExecution] = useState<Execution | null>(null);
   const [loading, setLoading] = useState(true);
+  const [actionError, setActionError] = useState("");
+  const navigate = useNavigate();
 
-  useEffect(() => {
-    if (id) executionsApi.get(id).then(setExecution).finally(() => setLoading(false));
-  }, [id]);
+  const load = () => { if (id) executionsApi.get(id).then(setExecution).catch(() => {}).finally(() => setLoading(false)); };
+  useEffect(load, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  usePolling(load, 1500, !!execution && isActive(execution.status));
+
+  async function cancel() {
+    try { setExecution(await executionsApi.cancel(execution!.id)); } catch (e) { setActionError(errorMessage(e)); }
+  }
+  async function retry() {
+    try { navigate(`/executions/${(await executionsApi.retry(execution!.id)).id}`); } catch (e) { setActionError(errorMessage(e)); }
+  }
 
   if (loading) {
     return <div className="flex items-center justify-center h-64 text-slate-400 text-sm">Loading…</div>;
@@ -84,7 +95,19 @@ export default function ExecutionDetailPage() {
           <h1 className="text-xl font-bold text-slate-900">{execution.workflow_name}</h1>
           <p className="text-xs text-slate-400 font-mono mt-0.5">{execution.id}</p>
         </div>
+        <div className="ml-auto flex gap-2">
+          {isActive(execution.status) ? (
+            <button onClick={cancel} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-200 rounded-lg hover:bg-slate-50">
+              <Square className="w-3.5 h-3.5" /> Cancel
+            </button>
+          ) : (
+            <button onClick={retry} className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-slate-200 rounded-lg hover:bg-slate-50">
+              <RotateCw className="w-3.5 h-3.5" /> Run again
+            </button>
+          )}
+        </div>
       </div>
+      {actionError && <p className="text-sm text-red-600">{actionError}</p>}
 
       {/* Meta */}
       <div className="bg-white rounded-xl border border-slate-200 p-5">

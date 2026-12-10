@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
-import { Plus, Edit2, Trash2, Play, Power, Zap, Clock, Webhook } from "lucide-react";
-import { workflowsApi } from "../api/client";
-import type { Workflow } from "../types";
+import { Link, useNavigate } from "react-router-dom";
+import { Plus, Edit2, Trash2, Play, Power, Zap, Clock, Webhook, Copy, Download, LayoutTemplate } from "lucide-react";
+import { errorMessage, templatesApi, workflowsApi } from "../api/client";
+import type { Workflow, WorkflowTemplate } from "../types";
 import StatusBadge from "../components/StatusBadge";
 
 const TRIGGER_ICONS = {
@@ -21,10 +21,34 @@ export default function WorkflowsPage() {
   const [loading, setLoading] = useState(true);
   const [runningId, setRunningId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<WorkflowTemplate[]>([]);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const navigate = useNavigate();
 
   useEffect(() => {
     load();
+    templatesApi.list().then(setTemplates).catch(() => {});
   }, []);
+
+  async function fromTemplate(t: WorkflowTemplate) {
+    try {
+      const { id: _id, ...body } = t;
+      const wf = await workflowsApi.create({ ...body, is_active: false });
+      navigate(`/workflows/${wf.id}/edit`);
+    } catch (e) { setError(errorMessage(e)); }
+  }
+
+  async function handleDuplicate(id: string) {
+    try { await workflowsApi.duplicate(id); load(); } catch (e) { setError(errorMessage(e)); }
+  }
+
+  async function handleExport(wf: Workflow) {
+    const data = await workflowsApi.export(wf.id);
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
+    const a = Object.assign(document.createElement("a"), { href: url, download: `${wf.name.replace(/\W+/g, "-").toLowerCase()}.json` });
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   function load() {
     workflowsApi.list().then(setWorkflows).finally(() => setLoading(false));
@@ -45,11 +69,10 @@ export default function WorkflowsPage() {
     setRunningId(id);
     setError(null);
     try {
-      await workflowsApi.run(id);
-      load();
+      const ex = await workflowsApi.run(id); // returns immediately; the detail page follows progress live
+      navigate(`/executions/${ex.id}`);
     } catch (e: unknown) {
-      const msg = (e as { response?: { data?: { detail?: string } } })?.response?.data?.detail ?? "Run failed";
-      setError(msg);
+      setError(errorMessage(e, "Run failed"));
     } finally {
       setRunningId(null);
     }
@@ -68,13 +91,33 @@ export default function WorkflowsPage() {
             {workflows.length} workflow{workflows.length !== 1 ? "s" : ""}
           </p>
         </div>
-        <Link
-          to="/workflows/new"
-          className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
-        >
-          <Plus className="w-4 h-4" /> New Workflow
-        </Link>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setShowTemplates((v) => !v)}
+            className="inline-flex items-center gap-2 px-4 py-2 border border-slate-200 bg-white text-slate-700 text-sm font-medium rounded-lg hover:bg-slate-50"
+          >
+            <LayoutTemplate className="w-4 h-4" /> Templates
+          </button>
+          <Link
+            to="/workflows/new"
+            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <Plus className="w-4 h-4" /> New Workflow
+          </Link>
+        </div>
       </div>
+
+      {showTemplates && (
+        <div className="grid sm:grid-cols-3 gap-3">
+          {templates.map((t) => (
+            <button key={t.id} onClick={() => fromTemplate(t)} className="text-left bg-white rounded-xl border border-slate-200 p-4 hover:border-blue-400 transition-colors">
+              <p className="font-medium text-slate-900 text-sm">{t.name}</p>
+              <p className="text-xs text-slate-500 mt-1">{t.description}</p>
+              <p className="text-xs text-blue-600 mt-2">{t.trigger_type} · {t.steps.length} steps</p>
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div className="bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
@@ -155,6 +198,12 @@ export default function WorkflowsPage() {
                       title={wf.is_active ? "Deactivate" : "Activate"}
                     >
                       <Power className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleDuplicate(wf.id)} title="Duplicate" className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                      <Copy className="w-4 h-4" />
+                    </button>
+                    <button onClick={() => handleExport(wf)} title="Export JSON" className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition-colors">
+                      <Download className="w-4 h-4" />
                     </button>
                     <button
                       onClick={() => handleDelete(wf.id)}

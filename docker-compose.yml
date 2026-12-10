@@ -1,0 +1,19 @@
+services:
+  autologik:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - autologik-data:/data
+    environment:
+      # AUTOLOGIK_SECRET_KEY: change-me          # optional: otherwise generated once into the volume
+      # AUTOLOGIK_ALLOW_PRIVATE_URLS: "false"    # keep false unless workflows must reach internal services
+      # AUTOLOGIK_RETENTION_DAYS: "30"
+      # AUTOLOGIK_SMTP_HOST: smtp.example.com
+      # AUTOLOGIK_SMTP_USER: ...
+      # AUTOLOGIK_SMTP_PASSWORD: ...
+      TZ: UTC
+    restart: unless-stopped
+
+volumes:
+  autologik-data:

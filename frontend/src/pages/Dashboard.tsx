@@ -1,39 +1,59 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Zap, Play, CheckCircle, TrendingUp, Plus, ArrowRight } from "lucide-react";
-import { workflowsApi, executionsApi } from "../api/client";
-import type { Workflow, Execution } from "../types";
+import { workflowsApi, executionsApi, statsApi } from "../api/client";
+import { fmtDuration, usePolling } from "../hooks";
+import type { Workflow, Execution, Stats } from "../types";
 import StatusBadge from "../components/StatusBadge";
 
-function fmt(ms: number | undefined) {
-  if (ms == null) return null;
-  return ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`;
+const fmt = (ms: number | undefined) => fmtDuration(ms);
+
+function DailyChart({ daily }: { daily: Stats["daily"] }) {
+  const max = Math.max(1, ...daily.map((d) => d.success + d.failed + d.other));
+  return (
+    <div className="flex gap-2 h-36" role="img" aria-label="Executions per day">
+      {daily.map((d) => {
+        const total = d.success + d.failed + d.other;
+        const h = (n: number) => `${(n / max) * 100}%`;
+        return (
+          <div key={d.date} className="flex-1 flex flex-col items-center gap-1 min-w-0" title={`${d.date}: ${d.success} ok, ${d.failed} failed, ${d.other} other`}>
+            <div className="w-full flex-1 flex flex-col-reverse rounded overflow-hidden bg-slate-50">
+              <div className="bg-green-500" style={{ height: h(d.success) }} />
+              <div className="bg-red-500" style={{ height: h(d.failed) }} />
+              <div className="bg-slate-300" style={{ height: h(d.other) }} />
+            </div>
+            <span className="text-[10px] text-slate-400">{total ? total : ""}</span>
+            <span className="text-[10px] text-slate-400">{d.date.slice(5)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function Dashboard() {
   const [workflows, setWorkflows] = useState<Workflow[]>([]);
   const [executions, setExecutions] = useState<Execution[]>([]);
+  const [summary, setSummary] = useState<Stats | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    Promise.all([workflowsApi.list(), executionsApi.list(20)])
-      .then(([wfs, execs]) => {
+  const load = () =>
+    Promise.all([workflowsApi.list(), executionsApi.list({ limit: 20 }), statsApi.get(7)])
+      .then(([wfs, execs, st]) => {
         setWorkflows(wfs);
         setExecutions(execs);
+        setSummary(st);
       })
       .finally(() => setLoading(false));
-  }, []);
 
-  const activeCount = workflows.filter((w) => w.is_active).length;
-  const successCount = executions.filter((e) => e.status === "success").length;
-  const successRate =
-    executions.length > 0 ? Math.round((successCount / executions.length) * 100) : 0;
+  useEffect(() => { load(); }, []);
+  usePolling(load, 5000, (summary?.executions_running ?? 0) > 0);
 
   const stats = [
-    { label: "Total Workflows", value: workflows.length, icon: Zap, color: "text-blue-600", bg: "bg-blue-50" },
-    { label: "Active", value: activeCount, icon: Play, color: "text-green-600", bg: "bg-green-50" },
-    { label: "Executions", value: executions.length, icon: CheckCircle, color: "text-purple-600", bg: "bg-purple-50" },
-    { label: "Success Rate", value: `${successRate}%`, icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-50" },
+    { label: "Workflows", value: summary?.workflows_total ?? 0, icon: Zap, color: "text-blue-600", bg: "bg-blue-50" },
+    { label: "Active", value: summary?.workflows_active ?? 0, icon: Play, color: "text-green-600", bg: "bg-green-50" },
+    { label: "Runs (7 days)", value: summary?.executions_total ?? 0, icon: CheckCircle, color: "text-purple-600", bg: "bg-purple-50" },
+    { label: "Success Rate", value: summary?.success_rate == null ? "—" : `${summary.success_rate}%`, icon: TrendingUp, color: "text-emerald-600", bg: "bg-emerald-50" },
   ];
 
   if (loading) {
@@ -73,6 +93,36 @@ export default function Dashboard() {
           </div>
         ))}
       </div>
+
+      {summary && (
+        <div className="grid lg:grid-cols-3 gap-4">
+          <div className="lg:col-span-2 bg-white rounded-xl border border-slate-200 p-5">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="font-semibold text-slate-900">Executions per day</h2>
+              <span className="text-xs text-slate-400">
+                avg {fmtDuration(summary.avg_duration_ms ?? undefined) ?? "—"}
+                {summary.executions_running > 0 && ` · ${summary.executions_running} running`}
+              </span>
+            </div>
+            <DailyChart daily={summary.daily} />
+          </div>
+          <div className="bg-white rounded-xl border border-slate-200 p-5">
+            <h2 className="font-semibold text-slate-900 mb-3">Top failing</h2>
+            {summary.top_failing.length === 0 ? (
+              <p className="text-sm text-slate-400">No failures this week 🎉</p>
+            ) : (
+              <ul className="space-y-2">
+                {summary.top_failing.map((f) => (
+                  <li key={f.workflow_id} className="flex items-center justify-between text-sm">
+                    <Link to={`/workflows/${f.workflow_id}/edit`} className="text-slate-700 hover:text-blue-600 truncate">{f.name}</Link>
+                    <span className="text-red-600 font-medium tabular-nums">{f.failures}</span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Recent executions */}
       <div className="bg-white rounded-xl border border-slate-200">
