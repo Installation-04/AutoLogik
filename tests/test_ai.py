@@ -1,0 +1,112 @@
+import json
+
+import httpx
+import pytest
+
+from backend.ai import generate
+from backend.ai.providers import AIConfig, AIError, chat, list_models
+from backend.plc.ir import ProgramContent
+
+GOOD = {"message": "Fait.", "program": {"tags": [{"name": "Start"}, {"name": "Motor"}],
+        "routines": [{"name": "Main", "language": "RLL", "code": "XIC(Start)OTE(Motor);"}]}}
+
+
+def test_extract_json_variants():
+    assert generate.extract_json("```json\n" + json.dumps(GOOD) + "\n```")["message"] == "Fait."
+    assert generate.extract_json("Voici : " + json.dumps(GOOD) + " bonne chance")["program"]["tags"][0]["name"] == "Start"
+    with pytest.raises(ValueError):
+        generate.extract_json("pas de json")
+
+
+def test_system_prompt_per_vendor_and_conventions():
+    assert "Logix" in generate.build_system("rockwell") and "SCL" in generate.build_system("siemens")
+    assert "prefix Tag with X_" in generate.build_system("schneider", "prefix Tag with X_")
+
+
+def fake(monkeypatch, replies):
+    calls = []
+
+    def _chat(cfg, system, messages, transport=None):
+        calls.append(messages)
+        return replies[min(len(calls) - 1, len(replies) - 1)]
+
+    monkeypatch.setattr(generate, "chat", _chat)
+    return calls
+
+
+def test_generate_ok(monkeypatch):
+    calls = fake(monkeypatch, [json.dumps(GOOD)])
+    r = generate.run(AIConfig(model="m"), "rockwell", ProgramContent(), [], "fais un moteur")
+    assert r["repaired"] is False and r["program"]["routines"][0]["is_main"] and len(calls) == 1
+    assert "empty" in calls[0][-1]["content"]
+
+
+def test_generate_repairs_invalid_json_then_static_errors(monkeypatch):
+    bad_static = {"message": "x", "program": {"tags": [{"name": "Start"}], "routines": [{"name": "Main", "language": "RLL", "code": "XIC(Start"}]}}
+    calls = fake(monkeypatch, ["désolé, voici du texte", json.dumps(bad_static), json.dumps(GOOD)])
+    r = generate.run(AIConfig(model="m"), "rockwell", ProgramContent(), [], "x")
+    assert len(calls) == 3 and r["repaired"] is True and not [i for i in r["issues"] if i["level"] == "error"]
+
+
+def test_generate_gives_up_on_garbage(monkeypatch):
+    fake(monkeypatch, ["nope"])
+    with pytest.raises(AIError):
+        generate.run(AIConfig(model="m"), "rockwell", ProgramContent(), [], "x")
+
+
+def test_generate_endpoint(client, prog, monkeypatch):
+    fake(monkeypatch, [json.dumps(GOOD)])
+    r = client.post(f"/api/programs/{prog['id']}/generate", json={"prompt": "ajoute un moteur"})
+    assert r.status_code == 200 and r.json()["program"]["tags"][1]["name"] == "Motor"
+    assert client.get(f"/api/programs/{prog['id']}").json()["content"]["tags"][0]["name"] == "Start"  # rien d'écrit sans « Appliquer »
+
+    def boom(*a, **k):
+        raise AIError("hors ligne")
+
+    monkeypatch.setattr(generate, "chat", boom)
+    r = client.post(f"/api/programs/{prog['id']}/generate", json={"prompt": "encore"})
+    assert r.status_code == 502 and "hors ligne" in r.json()["detail"]
+
+
+def test_provider_openai_compatible_and_ollama_and_anthropic():
+    seen = {}
+
+    def handler(req: httpx.Request):
+        seen[req.url.path] = (dict(req.headers), json.loads(req.content or b"{}"))
+        p = req.url.path
+        if p.endswith("/chat/completions"):
+            return httpx.Response(200, json={"choices": [{"message": {"content": "A"}}]})
+        if p == "/api/chat":
+            return httpx.Response(200, json={"message": {"content": "O"}})
+        if p == "/v1/messages":
+            return httpx.Response(200, json={"content": [{"type": "text", "text": "C"}]})
+        if p == "/api/tags":
+            return httpx.Response(200, json={"models": [{"name": "qwen2.5-coder:7b"}, {"name": "llama3"}]})
+        if p.endswith("/models"):
+            return httpx.Response(200, json={"data": [{"id": "gpt-x"}, {"id": "models/gem"}]})
+        return httpx.Response(404, json={"error": {"message": "nope"}})
+
+    t = httpx.MockTransport(handler)
+    msgs = [{"role": "user", "content": "hi"}]
+    assert chat(AIConfig("openai", "https://api.example/v1", "KEY", "m"), "sys", msgs, t) == "A"
+    assert seen["/v1/chat/completions"][0]["authorization"] == "Bearer KEY"
+    assert seen["/v1/chat/completions"][1]["messages"][0] == {"role": "system", "content": "sys"}
+    assert chat(AIConfig("ollama", "http://localhost:11434", "", "m"), "sys", msgs, t) == "O"
+    assert chat(AIConfig("anthropic", "https://api.anthropic.com", "AK", "m"), "sys", msgs, t) == "C"
+    assert seen["/v1/messages"][0]["x-api-key"] == "AK" and seen["/v1/messages"][1]["system"] == "sys"
+    assert list_models(AIConfig("ollama", "http://localhost:11434"), t) == ["llama3", "qwen2.5-coder:7b"]
+    assert list_models(AIConfig("openai", "https://x/v1", "k"), t) == ["gem", "gpt-x"]
+
+
+def test_provider_errors_are_friendly():
+    t = httpx.MockTransport(lambda r: httpx.Response(401, json={"error": {"message": "bad key"}}))
+    with pytest.raises(AIError, match="Clé API"):
+        chat(AIConfig("openai", "https://x/v1", "k", "m"), "s", [], t)
+    with pytest.raises(AIError, match="modèle"):
+        chat(AIConfig("openai", "https://x/v1", "k", ""), "s", [])
+
+    def refuse(req):
+        raise httpx.ConnectError("refused")
+
+    with pytest.raises(AIError, match="Connexion impossible"):
+        chat(AIConfig("ollama", "http://localhost:1", "", "m"), "s", [], httpx.MockTransport(refuse))

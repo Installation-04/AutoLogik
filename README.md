@@ -1,63 +1,109 @@
+<div align="center">
+
 # AutoLogik
 
-Plateforme d'automatisation de workflows : on enchaîne des étapes (requêtes HTTP, conditions, transformations, notifications, courriels…), on les déclenche à la main, par **webhook** ou par **cron**, et on suit chaque exécution en direct.
+**Programmation d'automates (PLC) assistée par IA — local, simple, exportable.**
 
-- **Backend** : FastAPI + SQLAlchemy (SQLite par défaut), moteur d'exécution maison, planificateur intégré
-- **Frontend** : React + Vite + Tailwind
-- **Un seul processus en production** : l'API sert aussi l'interface compilée
+Décris la séquence en français, l'IA propose les tags et la logique, tu valides l'aperçu ladder, tu exportes vers **Studio 5000**, **TIA Portal** ou **Machine Expert**.
 
-## Démarrage rapide
+![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
+![SQLite](https://img.shields.io/badge/SQLite-local-003B57?logo=sqlite&logoColor=white)
+![Windows](https://img.shields.io/badge/Windows-.exe-0078D6?logo=windows&logoColor=white)
 
-```bash
-./start.sh            # dev : UI http://localhost:5173, API http://localhost:8000/docs
-./start.sh --prod     # build de l'UI servie par l'API sur http://localhost:8000
-docker compose up     # idem, en conteneur (données dans le volume /data)
-```
+![Aperçu ladder](docs/screenshots/06-apercu-ia.png)
 
-Au premier lancement, l'interface demande de créer le compte administrateur.
+</div>
+
+> ⚠️ **Sécurité** : le code généré par IA doit toujours être relu, simulé et testé par une personne qualifiée avant toute mise en service. AutoLogik ne remplace ni les logiciels des fabricants, ni la validation de sécurité fonctionnelle.
 
 ## Fonctionnalités
 
-| Domaine | Détails |
-|---|---|
-| Déclencheurs | Manuel, **webhook** (URL secrète par workflow, régénérable, `?wait=true` pour la réponse finale), **cron** 5 champs avec fuseau horaire |
-| Étapes | `http_request`, `condition`, `transform`, `log`, `notification` (webhook Slack/Teams/Discord), `wait`, `email` (SMTP) |
-| Fiabilité | Reprises par étape (`retries`), `continue_on_error`, étapes désactivables, exécution asynchrone, annulation, relance, récupération après redémarrage, purge automatique (30 jours par défaut) |
-| Données | Gabarits `{{input.x}}`, `{{steps.id.body.champ}}`, `{{vars.NOM}}` (types conservés) ; conditions : `{{steps.a.status_code}} == 200 and contains({{input.nom}}, 'x')` |
-| Secrets | Variables secrètes (jamais renvoyées par l'API), **masquées** dans les journaux d'exécution |
-| Sécurité | Auth par jeton signé, mots de passe scrypt, limitation des essais de connexion, protection **SSRF**, taille des réponses/webhooks bornée, évaluateur d'expressions sans `eval` |
-| Interface | Tableau de bord (graphique 7 jours, pires workflows), constructeur, gabarits de départ, import/export JSON, suivi en direct des exécutions |
+- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable.
+- **Aperçu ladder** en direct avant l'export, avec éditeur de code coloré (RLL en texte « Logix », ST).
+- **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
+- **Export** : Rockwell **L5X** (import Studio 5000) + CSV de tags, Siemens **SCL** (source externe TIA Portal), Schneider **PLCopen XML**, CSV générique, JSON natif. **Import L5X** pour reprendre un programme existant.
+- **Validation statique** : noms, doublons, types, arguments d'instructions, tags non déclarés, double-bobine, blocs ST non fermés. Les erreurs bloquent l'export.
+- **Organisateur à gauche** : dossiers imbriqués, glisser-déposer, renommer, dupliquer, recherche.
+- **100 % local** : base SQLite sur ton poste, aucune télémétrie. Mets une **clé API** (OpenAI, Anthropic, Gemini, OpenRouter…) ou utilise **Ollama** / LM Studio en local : rien ne quitte alors ton ordinateur.
+- **Sauvegarde / restauration** : archive `.zip` cohérente, sauvegarde automatique quotidienne, sauvegarde de sécurité avant chaque restauration. Les clés API ne sont jamais incluses.
+- Thème sombre/clair, interface en français.
 
-## Configuration (variables d'environnement)
-
-| Variable | Défaut | Rôle |
+| Logique + aperçu | Tags | Validation |
 |---|---|---|
-| `AUTOLOGIK_DATABASE_URL` | `sqlite:///./autologik.db` | Base de données |
-| `AUTOLOGIK_SECRET_KEY` | générée dans `.autologik_secret` | Signature des jetons |
-| `AUTOLOGIK_AUTH` | `true` | `false` désactive l'authentification (dev local seulement) |
-| `AUTOLOGIK_ALLOW_PRIVATE_URLS` | `false` | Autorise les étapes HTTP vers localhost / réseaux privés |
-| `AUTOLOGIK_RETENTION_DAYS` | `30` | Purge des exécutions terminées (`0` = jamais) |
-| `AUTOLOGIK_MAX_WORKERS` | `8` | Exécutions simultanées |
-| `AUTOLOGIK_CORS_ORIGINS` | localhost dev | Origines autorisées, séparées par des virgules |
-| `AUTOLOGIK_SMTP_HOST/PORT/USER/PASSWORD/FROM` | — | Requis pour l'étape `email` |
+| ![](docs/screenshots/01-logique.png) | ![](docs/screenshots/02-tags.png) | ![](docs/screenshots/03-validation.png) |
 
-## Exemple : appeler un webhook
+| Assistant IA | Export |
+|---|---|
+| ![](docs/screenshots/05-assistant.png) | ![](docs/screenshots/04-export.png) |
 
-```bash
-curl -X POST "http://localhost:8000/api/hooks/<workflow_id>/<token>?wait=true" \
-     -H 'Content-Type: application/json' -d '{"event": "order.created"}'
-```
+## Installation
 
-## Tests
+### Windows (exe)
+
+Télécharge `AutoLogik.exe` dans les [Releases](../../releases) (ou l'artefact du workflow *Build Windows*) et double-clique. Utilise WebView2 (inclus avec Windows 10/11 récents).
+
+### Depuis les sources
 
 ```bash
-pip install -r requirements-dev.txt && python -m pytest -q
-cd frontend && npm ci && npm run build
+pip install -r requirements.txt
+cd frontend && npm ci && npm run build && cd ..
+python -m uvicorn backend.main:app --port 8000     # puis http://localhost:8000
+# ou la fenêtre de bureau :
+pip install -r requirements-desktop.txt && python desktop.py
 ```
 
-## Limites connues
+Construire l'exe (sous Windows) : `python build_exe.py` → `dist/AutoLogik.exe`.
 
-- Planificateur et file d'exécution **dans le processus** : garder un seul worker uvicorn (le `Dockerfile` le fait).
-- Les valeurs des secrets sont stockées en clair dans la base (masquées partout ailleurs) : protéger le fichier/volume de la base.
-- La protection SSRF valide le DNS avant la requête ; elle ne couvre pas un rebinding DNS très ciblé.
-- Les migrations sont limitées à des ajouts de colonnes simples (pas d'Alembic pour l'instant).
+Données : `%APPDATA%\AutoLogik` (Windows) ou `~/.local/share/autologik`, modifiable avec `AUTOLOGIK_DATA_DIR`.
+
+## Fabricants et formats
+
+| Fabricant | Logiciel | Export | Langages générés |
+|---|---|---|---|
+| Rockwell / Allen-Bradley | Studio 5000 | `.L5X` (programme), CSV de tags | Ladder (RLL), ST |
+| Siemens | TIA Portal | `.scl` (source externe) | SCL |
+| Schneider Electric | Machine Expert | PLCopen XML (TC6 v2.01) | ST |
+
+### Ce qui est validé… et ce qui ne l'est pas
+
+Les formats sont écrits d'après la documentation publique ([Rockwell – Import/Export](https://www.rockwellautomation.com/en-ie/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export.html), [format CSV](https://www.rockwellautomation.com/en-id/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export/csv-record-format.html), [PLCopen TC6](https://www.plcopen.org/system/files/downloads/tc6_xml_v201_technical_doc.pdf), [import PLCopen dans Machine Expert](https://product-help.schneider-electric.com/Machine%20Expert/V2.2/en/SoMMenu/SoMMenu/D-SE-0083973.html)). **Aucun fichier généré n'a encore été importé dans les logiciels réels** (Studio 5000, TIA Portal et Machine Expert n'étaient pas disponibles pour les tests automatisés). Points à confirmer sur ton poste :
+
+- L5X : structure `Program/Tags/Routines` ; l'import peut exiger une révision ≤ à celle de ton Studio 5000 (réglable).
+- CSV Rockwell : l'en-tête exact varie selon la version.
+- SCL et PLCopen : l'import dépend de la version du logiciel.
+
+👉 Si un import échoue, ouvre une *issue* avec le message d'erreur et un export de référence (L5X / CSV) : le générateur sera aligné dessus.
+
+Limites actuelles : le ladder n'est généré que pour Rockwell (Siemens/Schneider : texte structuré), tous les tags sont à portée programme, les types TIMER/COUNTER sont déclarés sans valeurs membres sauf préréglage.
+
+## Fournisseurs d'IA
+
+| Fournisseur | Notes |
+|---|---|
+| Ollama | local, `http://localhost:11434`, ex. `ollama pull qwen2.5-coder` |
+| OpenAI / Gemini / OpenRouter | clé API, API compatible OpenAI |
+| Anthropic | clé API, `/v1/messages` |
+| Compatible OpenAI | LM Studio, vLLM, serveur maison |
+
+L'IA produit une représentation intermédiaire (JSON : tags + routines) ; ce sont des exporteurs déterministes qui écrivent le XML/SCL, ce qui est bien plus fiable que de demander au modèle d'écrire du XML de fabricant. Une proposition invalide est corrigée automatiquement (jusqu'à 2 essais). La clé API est stockée dans la base locale (non chiffrée) et exclue des sauvegardes.
+
+## Architecture
+
+```
+backend/   FastAPI + SQLAlchemy (SQLite WAL)
+  plc/     IR, ladder, validation, exporteurs (rockwell, siemens, schneider)
+  ai/      fournisseurs + génération (prompt, réparation)
+frontend/  React + Vite + Tailwind (servi par l'API)
+desktop.py lanceur de fenêtre ; build_exe.py → PyInstaller
+```
+
+Tests : `pip install -r requirements-dev.txt && python -m pytest` (28 tests).
+
+## Feuille de route
+
+- Validation des formats avec de vrais exports (L5X, CSV, TIA, Machine Expert)
+- Ladder pour Siemens (LAD) et Schneider
+- Chiffrement de la clé API (DPAPI / trousseau Windows)
+- Types de données utilisateur (UDT) et portée contrôleur

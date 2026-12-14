@@ -1,55 +1,46 @@
 import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
+import sys
 
-from fastapi import Depends, FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend import config
+from backend import backup, config
 from backend.database import init_db
-from backend.deps import current_user
-from backend.engine.executor import STEP_TYPES
-from backend.routers import auth, executions, hooks, stats, templates, variables, workflows
-from backend.scheduler import scheduler
-from backend.service import runner
+from backend.plc.ir import VENDORS
+from backend.routers import ai, backups, exchange, library, settings
 
 log = logging.getLogger("autologik")
-DIST = Path(__file__).resolve().parent.parent / "frontend" / "dist"
+
+
+def _dist() -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))  # PyInstaller : dossier d'extraction
+    return base / "frontend" / "dist"
+
+
+DIST = _dist()
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
-    recovered = runner.recover_interrupted()
-    if recovered:
-        log.warning("Marked %d interrupted execution(s) as failed", recovered)
-    if config.SCHEDULER_ENABLED:
-        scheduler.start()
+    try:
+        backup.auto_backup_if_due()
+    except Exception:  # noqa: BLE001 - une sauvegarde ratée ne doit jamais empêcher de démarrer
+        log.exception("Sauvegarde automatique impossible")
     yield
-    scheduler.stop()
-    runner.shutdown()
 
 
-app = FastAPI(title="AutoLogik", description="Workflow Automation Platform", version=config.VERSION, lifespan=lifespan)
+app = FastAPI(title="AutoLogik", description="Programmation d'automates assistée par IA", version=config.VERSION, lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=config.CORS_ORIGINS,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-protected = [Depends(current_user)]
-app.include_router(auth.router, prefix="/api/auth", tags=["auth"])
-app.include_router(workflows.router, prefix="/api/workflows", tags=["workflows"], dependencies=protected)
-app.include_router(executions.router, prefix="/api/executions", tags=["executions"], dependencies=protected)
-app.include_router(variables.router, prefix="/api/variables", tags=["variables"], dependencies=protected)
-app.include_router(stats.router, prefix="/api/stats", tags=["stats"], dependencies=protected)
-app.include_router(templates.router, prefix="/api/templates", tags=["templates"], dependencies=protected)
-app.include_router(hooks.router, prefix="/api/hooks", tags=["hooks"])  # public, token-protected
+# Application locale : pas de CORS ouvert, l'UI est servie par le même serveur (127.0.0.1).
+app.include_router(library.router, prefix="/api", tags=["bibliothèque"])
+app.include_router(exchange.router, prefix="/api", tags=["import/export"])
+app.include_router(ai.router, prefix="/api", tags=["ia"])
+app.include_router(settings.router, prefix="/api/settings", tags=["paramètres"])
+app.include_router(backups.router, prefix="/api/backups", tags=["sauvegardes"])
 
 
 @app.get("/health")
@@ -57,22 +48,20 @@ def health():
     return {"status": "ok", "version": config.VERSION}
 
 
-@app.get("/api/meta", dependencies=protected)
+@app.get("/api/meta")
 def meta():
-    return {"version": config.VERSION, "step_types": list(STEP_TYPES), "smtp_configured": bool(config.SMTP_HOST)}
+    return {"version": config.VERSION, "vendors": VENDORS, "data_dir": str(config.DATA_DIR)}
 
 
-if DIST.is_dir():  # single-process deployment: serve the built SPA
+if DIST.is_dir():
     app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
 
     @app.get("/{path:path}", include_in_schema=False)
     def spa(path: str):
         if path.startswith("api/"):
-            from fastapi import HTTPException
-
             raise HTTPException(404, "Not found")
         target = (DIST / path).resolve()
-        if path and target.is_file() and DIST in target.parents:
+        if path and target.is_file() and DIST.resolve() in target.parents:
             return FileResponse(target)
         return FileResponse(DIST / "index.html")
 else:

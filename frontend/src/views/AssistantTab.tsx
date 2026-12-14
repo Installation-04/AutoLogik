@@ -1,0 +1,129 @@
+import { useEffect, useRef, useState } from "react";
+import { Bot, Check, Cpu, Send, Sparkles, AlertTriangle, User, X } from "lucide-react";
+import { api } from "../api";
+import type { ChatMsg, Content, Issue, Program, Settings } from "../types";
+import { Spinner, useToast } from "../components/ui";
+
+const SUGGESTIONS: Record<string, string[]> = {
+  rockwell: ["Démarrage/arrêt moteur avec auto-maintien, arrêt NF et voyant de marche", "Délai de 5 s avant démarrage du convoyeur avec avertisseur sonore", "Régulation de niveau d'un réservoir avec hystérésis et défaut capteur"],
+  siemens: ["Commande de convoyeur en SCL avec délai de redémarrage et arrêt d'urgence", "Machine à états simple : arrêt, marche, défaut avec acquittement", "Mise à l'échelle d'une entrée analogique 4-20 mA en SCL"],
+  schneider: ["Commande de pompe marche/arrêt avec relais thermique et défaut", "Séquence de 3 vérins avec fins de course et temporisation de sécurité", "Mise à l'échelle d'une entrée analogique avec détection de câble coupé"],
+};
+
+export default function AssistantTab({ program, onPatch, onApply, onOpenSettings }: {
+  program: Program; onPatch: (c: Partial<Program>) => void; onApply: (c: Content) => void; onOpenSettings: () => void;
+}) {
+  const toast = useToast();
+  const [input, setInput] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [secs, setSecs] = useState(0);
+  const [cfg, setCfg] = useState<Settings | null>(null);
+  const end = useRef<HTMLDivElement>(null);
+  const chat = program.chat;
+
+  useEffect(() => { api.get<{ settings: Settings }>("/api/settings").then((r) => setCfg(r.settings)).catch(() => {}); }, []);
+  useEffect(() => { end.current?.scrollIntoView({ behavior: "smooth" }); }, [chat.length, busy]);
+  useEffect(() => {
+    if (!busy) return;
+    setSecs(0);
+    const t = setInterval(() => setSecs((s) => s + 1), 1000);
+    return () => clearInterval(t);
+  }, [busy]);
+
+  const configured = !!cfg?.ai_model;
+  const local = cfg?.ai_provider === "ollama" || cfg?.ai_provider === "custom";
+
+  async function send(text: string) {
+    text = text.trim();
+    if (!text || busy) return;
+    const withUser: ChatMsg[] = [...chat, { role: "user", content: text }];
+    onPatch({ chat: withUser });
+    setInput("");
+    setBusy(true);
+    try {
+      const r = await api.post<{ message: string; program: Content; issues: Issue[]; repaired: boolean }>(
+        `/api/programs/${program.id}/generate`, { prompt: text, content: program.content, spec: program.spec });
+      onPatch({ chat: [...withUser, { role: "assistant", content: r.message || "Voici une proposition.", proposal: { program: r.program, issues: r.issues, repaired: r.repaired } }] });
+    } catch (e) {
+      onPatch({ chat: [...withUser, { role: "assistant", content: e instanceof Error ? e.message : String(e), error: true }] });
+    } finally { setBusy(false); }
+  }
+
+  function apply(i: number) {
+    const m = chat[i];
+    if (!m.proposal) return;
+    onApply(m.proposal.program);
+    onPatch({ chat: chat.map((x, k) => (k === i ? { ...x, applied: true } : x)) });
+    toast("ok", "Proposition appliquée. Relis la logique avant de l'exporter.");
+  }
+  const dismiss = (i: number) => onPatch({ chat: chat.map((x, k) => (k === i ? { ...x, proposal: undefined } : x)) });
+
+  return (
+    <div className="mx-auto flex h-full max-w-3xl flex-col px-6">
+      <div className="flex-1 space-y-5 py-6">
+        {!configured && (
+          <div className="card flex items-start gap-3 border-brand/40 bg-brand/5 p-4">
+            <Cpu size={18} className="mt-0.5 shrink-0 text-brand" />
+            <div className="text-[13px] leading-relaxed">
+              <p className="font-medium">Branche un modèle d'IA pour commencer</p>
+              <p className="text-muted">Colle une clé API (OpenAI, Anthropic, Gemini…) ou utilise un modèle local avec Ollama — rien ne quitte alors ton poste.</p>
+              <button className="btn btn-primary mt-2" onClick={onOpenSettings}>Configurer l'IA</button>
+            </div>
+          </div>
+        )}
+        {chat.length === 0 && (
+          <div className="pt-6 text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/15"><Sparkles className="text-brand" /></div>
+            <h2 className="mt-4 text-lg font-semibold">Décris ce que la machine doit faire</h2>
+            <p className="mx-auto mt-1 max-w-md text-[13px] text-muted">L'assistant propose les tags et la logique ; tu relis, tu appliques, puis tu exportes vers ton logiciel.</p>
+            <div className="mx-auto mt-6 grid max-w-xl gap-2">
+              {SUGGESTIONS[program.vendor].map((s) => (
+                <button key={s} onClick={() => send(s)} disabled={!configured} className="card px-4 py-2.5 text-left text-[13px] transition-colors hover:border-brand/60 disabled:opacity-50">{s}</button>
+              ))}
+            </div>
+          </div>
+        )}
+        {chat.map((m, i) => (
+          <div key={i} className={`fade-in flex gap-3 ${m.role === "user" ? "flex-row-reverse" : ""}`}>
+            <div className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${m.role === "user" ? "bg-raised" : m.error ? "bg-err/15" : "bg-brand/15"}`}>
+              {m.role === "user" ? <User size={14} /> : m.error ? <AlertTriangle size={14} className="text-err" /> : <Bot size={14} className="text-brand" />}
+            </div>
+            <div className={`max-w-[85%] space-y-2 ${m.role === "user" ? "items-end" : ""}`}>
+              <div className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-brand text-[#0b0f14]" : m.error ? "border border-err/40 bg-err/5" : "border border-line bg-panel"}`}>{m.content}</div>
+              {m.proposal && (
+                <div className="card p-3.5">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">
+                    <span className="font-medium">{m.proposal.program.tags.length} tags · {m.proposal.program.routines.length} routine{m.proposal.program.routines.length > 1 ? "s" : ""}</span>
+                    {m.proposal.issues.filter((x) => x.level === "error").length > 0 && <span className="text-err">{m.proposal.issues.filter((x) => x.level === "error").length} erreur(s)</span>}
+                    {m.proposal.issues.filter((x) => x.level === "warning").length > 0 && <span className="text-warn">{m.proposal.issues.filter((x) => x.level === "warning").length} avertissement(s)</span>}
+                    {m.proposal.repaired && <span className="text-muted">corrigée automatiquement</span>}
+                  </div>
+                  <div className="mt-2.5 flex gap-2">
+                    <button className="btn btn-primary" onClick={() => apply(i)}><Check size={14} /> Appliquer au programme</button>
+                    <button className="btn" onClick={() => dismiss(i)}><X size={14} /> Ignorer</button>
+                  </div>
+                  <p className="mt-2 text-[11.5px] text-muted">Remplace la logique et les tags actuels (annulable). À relire et tester avant toute mise en service.</p>
+                </div>
+              )}
+              {m.applied && <p className="flex items-center gap-1 text-xs text-ok"><Check size={12} /> Appliquée</p>}
+            </div>
+          </div>
+        ))}
+        {busy && (
+          <div className="flex items-center gap-3 text-[13px] text-muted"><Spinner /> L'assistant réfléchit<span className="dots"><span>.</span><span>.</span><span>.</span></span> <span className="tabular-nums">{secs}s</span>{local && secs > 20 && <span>(un modèle local peut prendre plusieurs minutes)</span>}</div>
+        )}
+        <div ref={end} />
+      </div>
+
+      <div className="sticky bottom-0 -mx-6 border-t border-line bg-bg/90 px-6 py-4 backdrop-blur">
+        <div className="card flex items-end gap-2 p-2 focus-within:border-brand/60">
+          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} disabled={busy} placeholder={chat.length ? "Demande une modification… (Ctrl+Entrée pour envoyer)" : "Ex. : moteur de pompe avec démarrage retardé de 5 s et défaut thermique…"}
+            onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(input); } }}
+            className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[13.5px] outline-none placeholder:text-muted/60" />
+          <button className="btn btn-primary !h-9" onClick={() => send(input)} disabled={busy || !input.trim() || !configured} aria-label="Envoyer"><Send size={15} /></button>
+        </div>
+        <p className="mt-1.5 text-[11px] text-muted">{configured ? (local ? "Modèle local : tes données restent sur ce poste." : "Le cahier des charges et le programme sont envoyés au fournisseur d'IA configuré.") : "Aucun modèle configuré."} L'IA peut se tromper : valide toujours avant mise en service.</p>
+      </div>
+    </div>
+  );
+}
