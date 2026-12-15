@@ -15,7 +15,7 @@ const PLACEHOLDER: Record<Language, string> = {
 const LANG_NAME: Record<Language, string> = { RLL: "Ladder", ST: "ST", FBD: "FBD" };
 
 export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk, emptyTitle, defaultMain }: {
-  vendor: Vendor; routines: Routine[]; aois: AOI[]; onChange: (r: Routine[]) => void; onAsk?: () => void; emptyTitle?: string; defaultMain?: string;
+  vendor: Vendor; routines: Routine[]; aois: AOI[]; onChange: (r: Routine[]) => void; onAsk?: (target?: string) => void; emptyTitle?: string; defaultMain?: string;
 }) {
   const confirm = useConfirm();
   const [idx, setIdx] = useState(0);
@@ -60,7 +60,7 @@ export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk
         <p className="font-medium">{emptyTitle ?? "Aucune logique pour l'instant"}</p>
         <p className="mt-1 text-[13px] text-muted">Demande à l'assistant, ou crée une routine à la main : ladder, FBD ou ST.</p>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {onAsk && <button className="btn btn-primary" onClick={onAsk}><Sparkles size={14} /> Demander à l'IA</button>}
+          {onAsk && <button className="btn btn-primary" onClick={() => onAsk("")}><Sparkles size={14} /> Générer par IA</button>}
           {addButtons()}
         </div>
       </div>
@@ -79,6 +79,10 @@ export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk
         </div>
         {addButtons("btn-ghost btn !py-1")}
         <div className="ml-auto flex items-center gap-2">
+          {onAsk && <>
+            <button className="btn btn-primary !py-1" onClick={() => onAsk("")} title="L'IA crée une nouvelle routine dans ce programme"><Sparkles size={13} /> Générer par IA</button>
+            <button className="btn !py-1" onClick={() => onAsk(r.name)} title="L'IA réécrit cette routine">Réécrire « {r.name.length > 14 ? r.name.slice(0, 13) + "…" : r.name} »</button>
+          </>}
           <input className="input !w-44 !py-1" value={r.name} onChange={(e) => update(idx, { name: e.target.value })} aria-label="Nom de la routine" />
           <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={r.is_main} onChange={() => update(idx, { is_main: true })} /> Principale</label>
           <button className="icon-btn hover:!text-err" onClick={remove} aria-label="Supprimer la routine"><Trash2 size={15} /></button>

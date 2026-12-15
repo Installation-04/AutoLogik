@@ -22,6 +22,8 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
   const [save, setSave] = useState<Save>("saved");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [preset, setPreset] = useState<{ scope: "routine" | "aoi"; target: string; n: number } | null>(null);
+  const askAi = (scope: "routine" | "aoi", target = "") => { setPreset({ scope, target, n: Date.now() }); setTab("assistant"); };
   const [undo, setUndo] = useState<Content | null>(null);
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<number>();
@@ -121,9 +123,9 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
       )}
 
       <div className="min-h-0 flex-1 overflow-auto bg-bg">
-        {tab === "assistant" && <AssistantTab program={p} onPatch={patch} onApply={(c) => { setUndo(p.content); setContent(c); setTab("logic"); }} onOpenSettings={onOpenSettings} />}
-        {tab === "logic" && <LogicTab program={p} onChange={setContent} onAsk={() => setTab("assistant")} />}
-        {tab === "aoi" && <AoiTab program={p} onChange={setContent} />}
+        {tab === "assistant" && <AssistantTab program={p} onPatch={patch} onApply={(c) => { setUndo(p.content); setContent(c); setTab("logic"); }} onOpenSettings={onOpenSettings} preset={preset} />}
+        {tab === "logic" && <LogicTab program={p} onChange={setContent} onAsk={(t) => askAi("routine", t)} />}
+        {tab === "aoi" && <AoiTab program={p} onChange={setContent} onAsk={(t) => askAi("aoi", t)} />}
         {tab === "tags" && <TagsTab program={p} onChange={setContent} />}
         {tab === "checks" && <Checks issues={issues} />}
         {tab === "notes" && (
