@@ -110,3 +110,38 @@ def test_provider_errors_are_friendly():
 
     with pytest.raises(AIError, match="Connexion impossible"):
         chat(AIConfig("ollama", "http://localhost:1", "", "m"), "s", [], httpx.MockTransport(refuse))
+
+
+def test_scope_routine_merges_without_losing_the_rest(monkeypatch):
+    current = ProgramContent.model_validate({
+        "tags": [{"name": "Start"}, {"name": "Motor"}],
+        "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(Start)OTE(Motor);"}]})
+    part = {"message": "ok", "program": {"tags": [{"name": "Lamp"}], "routines": [
+        {"name": "Voyants", "language": "RLL", "code": "XIC(Motor)OTE(Lamp);"}]}}
+    calls = fake(monkeypatch, [json.dumps(part)])
+    r = generate.run(AIConfig(model="m"), "rockwell", current, [], "ajoute les voyants", scope="routine")
+    names = [(x["name"], x["is_main"]) for x in r["program"]["routines"]]
+    assert names == [("Main", True), ("Voyants", False)] and [t["name"] for t in r["program"]["tags"]] == ["Start", "Motor", "Lamp"]
+    assert "SCOPE: work on ONE new routine" in calls[0][-1]["content"]
+    assert not [i for i in r["issues"] if i["level"] == "error"]
+
+
+def test_scope_routine_replaces_target_keeps_main_flag(monkeypatch):
+    current = ProgramContent.model_validate({
+        "tags": [{"name": "A"}, {"name": "B"}],
+        "routines": [{"name": "Main", "language": "ST", "is_main": True, "code": "B := A;"}, {"name": "Aux", "language": "ST", "code": "B := FALSE;"}]})
+    part = {"message": "", "program": {"routines": [{"name": "main", "language": "ST", "code": "B := NOT A;"}]}}
+    fake(monkeypatch, [json.dumps(part)])
+    r = generate.run(AIConfig(model="m"), "siemens", current, [], "inverse", scope="routine", target="Main")
+    rs = {x["name"]: x for x in r["program"]["routines"]}
+    assert len(rs) == 2 and rs["main"]["code"] == "B := NOT A;" and rs["main"]["is_main"] and not rs["Aux"]["is_main"]
+
+
+def test_scope_aoi_adds_aoi_and_instance(monkeypatch):
+    part = {"message": "", "program": {"tags": [{"name": "P1", "data_type": "Pump"}], "aois": [{
+        "name": "Pump", "parameters": [{"name": "Cmd"}, {"name": "Run", "usage": "output"}],
+        "routines": [{"name": "Logic", "language": "RLL", "is_main": True, "code": "XIC(Cmd)OTE(Run);"}]}]}}
+    fake(monkeypatch, [json.dumps(part)])
+    cur = ProgramContent.model_validate({"tags": [{"name": "X"}], "routines": [{"name": "Main", "language": "ST", "code": "X := TRUE;"}]})
+    r = generate.run(AIConfig(model="m"), "rockwell", cur, [], "fais une AOI pompe", scope="aoi")
+    assert [a["name"] for a in r["program"]["aois"]] == ["Pump"] and len(r["program"]["routines"]) == 1

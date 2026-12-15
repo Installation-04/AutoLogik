@@ -20,7 +20,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 
 ## Fonctionnalités
 
-- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable.
+- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé.
 - **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
 - **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
 - **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.

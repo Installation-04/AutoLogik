@@ -10,6 +10,9 @@ const SUGGESTIONS: Record<string, string[]> = {
   schneider: ["Commande de pompe marche/arrêt avec relais thermique et défaut", "Séquence de 3 vérins avec fins de course et temporisation de sécurité", "Mise à l'échelle d'une entrée analogique avec détection de câble coupé"],
 };
 
+type Scope = "program" | "routine" | "aoi";
+const SCOPES: { id: Scope; label: string }[] = [{ id: "program", label: "Programme complet" }, { id: "routine", label: "Routine" }, { id: "aoi", label: "AOI" }];
+
 export default function AssistantTab({ program, onPatch, onApply, onOpenSettings }: {
   program: Program; onPatch: (c: Partial<Program>) => void; onApply: (c: Content) => void; onOpenSettings: () => void;
 }) {
@@ -18,6 +21,8 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
   const [busy, setBusy] = useState(false);
   const [secs, setSecs] = useState(0);
   const [cfg, setCfg] = useState<Settings | null>(null);
+  const [scope, setScope] = useState<Scope>("program");
+  const [target, setTarget] = useState("");
   const end = useRef<HTMLDivElement>(null);
   const chat = program.chat;
 
@@ -42,7 +47,7 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
     setBusy(true);
     try {
       const r = await api.post<{ message: string; program: Content; issues: Issue[]; repaired: boolean }>(
-        `/api/programs/${program.id}/generate`, { prompt: text, content: program.content, spec: program.spec });
+        `/api/programs/${program.id}/generate`, { prompt: text, content: program.content, spec: program.spec, scope, target: scope === "program" ? "" : target });
       onPatch({ chat: [...withUser, { role: "assistant", content: r.message || "Voici une proposition.", proposal: { program: r.program, issues: r.issues, repaired: r.repaired } }] });
     } catch (e) {
       onPatch({ chat: [...withUser, { role: "assistant", content: e instanceof Error ? e.message : String(e), error: true }] });
@@ -102,7 +107,7 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
                     <button className="btn btn-primary" onClick={() => apply(i)}><Check size={14} /> Appliquer au programme</button>
                     <button className="btn" onClick={() => dismiss(i)}><X size={14} /> Ignorer</button>
                   </div>
-                  <p className="mt-2 text-[11.5px] text-muted">Remplace la logique et les tags actuels (annulable). À relire et tester avant toute mise en service.</p>
+                  <p className="mt-2 text-[11.5px] text-muted">{scope === "program" ? "Remplace la logique et les tags actuels" : "Ajoute ou remplace seulement l'élément demandé, le reste est conservé"} (annulable). À relire et tester avant toute mise en service.</p>
                 </div>
               )}
               {m.applied && <p className="flex items-center gap-1 text-xs text-ok"><Check size={12} /> Appliquée</p>}
@@ -116,6 +121,19 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
       </div>
 
       <div className="sticky bottom-0 -mx-6 border-t border-line bg-bg/90 px-6 py-4 backdrop-blur">
+        <div className="mb-2 flex flex-wrap items-center gap-2 text-[12.5px]">
+          <span className="text-muted">Générer :</span>
+          {SCOPES.map((o) => (
+            <button key={o.id} disabled={busy} onClick={() => { setScope(o.id); setTarget(""); }}
+              className={`rounded-full border px-3 py-1 transition ${scope === o.id ? "border-brand bg-brand/15 text-brand" : "border-line text-muted hover:text-ink"}`}>{o.label}</button>
+          ))}
+          {scope !== "program" && (
+            <select value={target} onChange={(e) => setTarget(e.target.value)} disabled={busy} className="input !h-8 !w-auto !py-0 text-[12.5px]">
+              <option value="">{scope === "routine" ? "Nouvelle routine" : "Nouvelle AOI"}</option>
+              {(scope === "routine" ? program.content.routines : program.content.aois).map((x) => <option key={x.name} value={x.name}>Remplacer : {x.name}</option>)}
+            </select>
+          )}
+        </div>
         <div className="card flex items-end gap-2 p-2 focus-within:border-brand/60">
           <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} disabled={busy} placeholder={chat.length ? "Demande une modification… (Ctrl+Entrée pour envoyer)" : "Ex. : moteur de pompe avec démarrage retardé de 5 s et défaut thermique…"}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(input); } }}

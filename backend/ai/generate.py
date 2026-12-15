@@ -93,8 +93,55 @@ def _parse(text: str) -> tuple[str, ProgramContent]:
     return str(obj.get("message", "")), ProgramContent.model_validate(obj["program"])
 
 
+SCOPES = ("program", "routine", "aoi")
+
+
+def scope_instruction(scope: str, target: str) -> str:
+    if scope == "routine":
+        who = f'the routine named "{target}" (rewrite it completely)' if target else "ONE new routine"
+        return (f"SCOPE: work on {who} only. In \"program\" return ONLY that routine under \"routines\" (language of your choice among those allowed), "
+                "plus under \"tags\" only the tags it needs that do not exist yet or whose definition must change. Do not return other routines or AOIs; "
+                "they are kept as they are. The server merges your result into the current program.")
+    if scope == "aoi":
+        who = f'the AOI named "{target}" (rewrite it completely)' if target else "ONE new AOI (reusable instruction / function block)"
+        return (f"SCOPE: work on {who} only. In \"program\" return ONLY that AOI under \"aois\", plus under \"tags\" an instance tag of that AOI type if "
+                "none exists. Do not return other routines or AOIs. The server merges your result into the current program.")
+    return ""
+
+
+def merge(current: ProgramContent, part: ProgramContent) -> ProgramContent:
+    """Fusionne un résultat partiel (une routine / une AOI) dans le programme courant : remplace par nom, sinon ajoute, ne supprime rien."""
+    out = current.model_copy(deep=True)
+
+    def upsert(items: list, new: list, fix=None) -> None:
+        idx = {i.name.lower(): k for k, i in enumerate(items)}
+        for n in new:
+            k = idx.get(n.name.lower())
+            if k is None:
+                items.append(n)
+                idx[n.name.lower()] = len(items) - 1
+                if fix:
+                    fix(items[-1], None)
+            else:
+                old = items[k]
+                items[k] = n
+                if fix:
+                    fix(items[k], old)
+
+    def routine_fix(new, old):
+        new.is_main = old.is_main if old is not None else False
+
+    upsert(out.tags, part.tags)
+    upsert(out.routines, part.routines, routine_fix)
+    upsert(out.aois, part.aois)
+    if out.routines and not any(r.is_main for r in out.routines):
+        out.routines[0].is_main = True
+    return out
+
+
 def run(cfg: AIConfig, vendor: str, current: ProgramContent, history: list[dict], prompt: str,
-        spec: str = "", conventions: str = "", transport: httpx.BaseTransport | None = None) -> dict:
+        spec: str = "", conventions: str = "", transport: httpx.BaseTransport | None = None,
+        scope: str = "program", target: str = "") -> dict:
     system = build_system(vendor, conventions)
     ctx = [f"Vendor: {VENDORS[vendor]}"]
     if spec.strip():
@@ -103,13 +150,16 @@ def run(cfg: AIConfig, vendor: str, current: ProgramContent, history: list[dict]
         ctx.append("CURRENT PROGRAM (JSON):\n" + json.dumps(current.model_dump(), ensure_ascii=False))
     else:
         ctx.append("The program is empty: create it from scratch.")
-    messages = [*history[-8:], {"role": "user", "content": "\n\n".join(ctx) + "\n\nREQUEST:\n" + prompt}]
+    extra = scope_instruction(scope, target.strip())
+    messages = [*history[-8:], {"role": "user", "content": "\n\n".join(ctx) + (f"\n\n{extra}" if extra else "") + "\n\nREQUEST:\n" + prompt}]
 
     raw = chat(cfg, system, messages, transport)
     repaired = False
     for attempt in range(3):  # 1 réponse + au plus 2 relances de réparation
         try:
             message, program = _parse(raw)
+            if scope in ("routine", "aoi"):
+                program = merge(current, program)
         except (ValueError, ValidationError) as exc:
             if attempt == 2:
                 raise AIError(f"Le modèle n'a pas respecté le format attendu : {exc}") from exc
