@@ -39,6 +39,23 @@ def _aoi_export(content: ProgramContent, o: dict) -> str:
     return rockwell.to_aoi_l5x(a, o.get("revision", "32.00"), o.get("controller", "Controller"))
 
 
+def _target_text(o: dict) -> str:
+    return " · ".join(x for x in (o.get("plc_model"), o.get("plc_version")) if x and x.strip()).replace("--", "- -")
+
+
+def _target_line(prefix: str, o: dict) -> str:
+    t = _target_text(o)
+    return f"{prefix} Cible déclarée : {t}\n" if t else ""
+
+
+def _xml_target(xml: str, o: dict) -> str:
+    t = _target_text(o)
+    if not t:
+        return xml
+    head, _, rest = xml.partition("\n")
+    return f"{head}\n<!-- Cible déclarée : {t} -->\n{rest}"
+
+
 TARGETS: dict[str, Target] = {t.id: t for t in [
     Target("l5x", "Programme Studio 5000 (.L5X)", "Studio 5000 : clic droit sur Programs → Add → Import Program…", "L5X", "application/xml", ("rockwell",),
            lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"))),
@@ -47,9 +64,9 @@ TARGETS: dict[str, Target] = {t.id: t for t in [
     Target("rockwell-csv", "Tags Studio 5000 (.CSV)", "Studio 5000 : Tools → Import Tags…", "csv", "text/csv", ("rockwell",),
            lambda n, c, **o: rockwell.to_tags_csv(n, c, o.get("revision", "32.00"))),
     Target("scl", "Source SCL TIA Portal (.scl)", "TIA Portal : Sources externes → Ajouter un fichier → Générer les blocs", "scl", "text/plain", ("siemens",),
-           lambda n, c, **o: siemens.to_scl(n, c)),
+           lambda n, c, **o: _target_line("//", o) + siemens.to_scl(n, c)),
     Target("plcopen", "PLCopen XML (.xml)", "Machine Expert : Projet → Importer PLCopenXML…", "xml", "application/xml", ("schneider", "siemens", "rockwell"),
-           lambda n, c, **o: schneider.to_plcopen(n, c)),
+           lambda n, c, **o: _xml_target(schneider.to_plcopen(n, c), o)),
     Target("csv", "Liste de tags (CSV générique)", "Excel / documentation / import vers d'autres outils", "csv", "text/csv", ("rockwell", "siemens", "schneider"),
            lambda n, c, **o: generic_csv(n, c)),
     Target("json", "Projet AutoLogik (.json)", "Partage / sauvegarde d'un seul programme", "json", "application/json", ("rockwell", "siemens", "schneider"),

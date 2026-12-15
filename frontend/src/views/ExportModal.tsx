@@ -15,7 +15,7 @@ export default function ExportModal({ program, onClose }: { program: Program; on
 
   useEffect(() => {
     api.get<ExportTarget[]>("/api/export/targets").then((t) => setTargets(t.filter((x) => x.vendors.includes(program.vendor) && (x.id !== "aoi-l5x" || program.content.aois.length > 0))));
-    api.get<{ settings: Settings }>("/api/settings").then((r) => { setRev(r.settings.rockwell_revision); setCtrl(r.settings.controller_name); });
+    api.get<{ settings: Settings }>("/api/settings").then((r) => { const v = (program.plc_version ?? "").trim().replace(/^[vV]/, ""); setRev(v ? (/^\d+$/.test(v) ? `${v}.00` : v) : r.settings.rockwell_revision); setCtrl(r.settings.controller_name); });
   }, [program.vendor]);
 
   async function run(t: ExportTarget) {
@@ -47,7 +47,7 @@ export default function ExportModal({ program, onClose }: { program: Program; on
       </div>
       {program.vendor === "rockwell" && (
         <div className="mt-4 grid grid-cols-2 gap-3">
-          <div><label className="label">Révision logicielle (SoftwareRevision)</label><input className="input font-mono" value={rev} onChange={(e) => setRev(e.target.value)} /></div>
+          <div><label className="label">Révision logicielle (SoftwareRevision){program.plc_version ? " — reprise de la version du programme" : ""}</label><input className="input font-mono" value={rev} onChange={(e) => setRev(e.target.value)} /></div>
           <div><label className="label">Nom du contrôleur (contexte)</label><input className="input font-mono" value={ctrl} onChange={(e) => setCtrl(e.target.value)} /></div>
         </div>
       )}

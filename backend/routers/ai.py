@@ -34,6 +34,7 @@ def generate_program(pid: str, data: GenerateIn, db: Session = Depends(get_db)):
     history = [{"role": m["role"], "content": m["content"]} for m in json.loads(p.chat) if m.get("role") in ("user", "assistant") and m.get("content")]
     try:
         return generate.run(ai_config(db), p.vendor, current, history, data.prompt,
-                            spec=data.spec if data.spec is not None else p.spec, conventions=settings["ai_conventions"], scope=data.scope, target=data.target)
+                            spec=data.spec if data.spec is not None else p.spec, conventions=settings["ai_conventions"], scope=data.scope, target=data.target,
+                       platform=" ".join(x for x in (p.plc_model, p.plc_version) if x.strip()))
     except AIError as exc:
         raise HTTPException(502, str(exc)) from exc

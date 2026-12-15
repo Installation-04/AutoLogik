@@ -24,7 +24,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 - **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
 - **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
 - **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
-- **Export** : Rockwell **L5X** (import Studio 5000) + CSV de tags, Siemens **SCL** (source externe TIA Portal), Schneider **PLCopen XML**, CSV générique, JSON natif. **Import L5X** pour reprendre un programme existant.
+- **Export** : Rockwell **L5X** (import Studio 5000) + CSV de tags, Siemens **SCL** (source externe TIA Portal), Schneider **PLCopen XML**, CSV générique, JSON natif. **Import L5X** pour reprendre un programme existant. La **version cible** (Studio 5000, TIA Portal, Machine Expert) et le modèle d'automate sont demandés à la création, modifiables dans l'en-tête, et reportés dans les exports et dans le contexte donné à l'IA.
 - **Validation statique** : noms, doublons, types, arguments d'instructions, tags non déclarés, double-bobine, blocs ST non fermés. Les erreurs bloquent l'export.
 - **Organisateur à gauche** : dossiers imbriqués, glisser-déposer, renommer, dupliquer, recherche.
 - **100 % local** : base SQLite sur ton poste, aucune télémétrie. Mets une **clé API** (OpenAI, Anthropic, Gemini, OpenRouter…) ou utilise **Ollama** / LM Studio en local : rien ne quitte alors ton ordinateur.

@@ -141,9 +141,11 @@ def merge(current: ProgramContent, part: ProgramContent) -> ProgramContent:
 
 def run(cfg: AIConfig, vendor: str, current: ProgramContent, history: list[dict], prompt: str,
         spec: str = "", conventions: str = "", transport: httpx.BaseTransport | None = None,
-        scope: str = "program", target: str = "") -> dict:
+        scope: str = "program", target: str = "", platform: str = "") -> dict:
     system = build_system(vendor, conventions)
     ctx = [f"Vendor: {VENDORS[vendor]}"]
+    if platform.strip():
+        ctx.append(f"Target controller / software version: {platform.strip()}. Only use instructions and features available on it; if unsure, prefer basic ones.")
     if spec.strip():
         ctx.append(f"Program notes / specification:\n{spec.strip()}")
     if current.tags or current.routines:

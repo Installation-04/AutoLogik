@@ -23,6 +23,12 @@ def targets():
     return [{"id": t.id, "label": t.label, "hint": t.hint, "vendors": t.vendors, "ext": t.ext} for t in TARGETS.values()]
 
 
+def _rockwell_rev(v: str) -> str:
+    """« v32 » / « 32 » → « 32.00 » (format de SoftwareRevision) ; une valeur déjà complète est conservée."""
+    v = v.strip().lstrip("vV").strip()
+    return f"{v}.00" if v.isdigit() else v
+
+
 def _safe(name: str) -> str:
     return re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") or "programme"
 
@@ -40,7 +46,8 @@ def export(pid: str, target: str, revision: str | None = None, controller: str |
     if any(i.level == "error" for i in validate(p.vendor, content)):
         raise HTTPException(422, "Le programme contient des erreurs : corrige-les avant d'exporter (onglet Validation).")
     try:
-        body = t.build(_safe(p.name), content, revision=revision or s["rockwell_revision"], controller=controller or s["controller_name"], aoi=aoi)
+        body = t.build(_safe(p.name), content, revision=revision or (_rockwell_rev(p.plc_version) if p.vendor == "rockwell" and p.plc_version.strip() else s["rockwell_revision"]),
+                       plc_model=p.plc_model, plc_version=p.plc_version, controller=controller or s["controller_name"], aoi=aoi)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     filename = f"{_safe(p.name)}.{t.ext}"

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, Loader2, NotebookPen, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
 import { api } from "../api";
 import type { Content, Issue, Program, Vendor } from "../types";
-import { VENDOR_LONG } from "../types";
+import { VENDOR_LONG, VERSION_HINTS } from "../types";
 import { VendorDot, useToast } from "../components/ui";
 import AssistantTab from "./AssistantTab";
 import LogicTab from "./LogicTab";
@@ -89,6 +89,13 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
             <select value={p.vendor} onChange={(e) => patch({ vendor: e.target.value as Vendor })} className="cursor-pointer bg-transparent outline-none hover:text-ink" aria-label="Fabricant">
               {(Object.keys(VENDOR_LONG) as Vendor[]).map((v) => <option key={v} value={v} className="bg-panel">{VENDOR_LONG[v]}</option>)}
             </select>
+            <span aria-hidden>·</span>
+            <input list="plc-model" value={p.plc_model ?? ""} onChange={(e) => patch({ plc_model: e.target.value })} placeholder="Modèle d'automate"
+              className="w-40 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Modèle d'automate" />
+            <input list="plc-version" value={p.plc_version ?? ""} onChange={(e) => patch({ plc_version: e.target.value })} placeholder={VERSION_HINTS[p.vendor].versionLabel}
+              className="w-48 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Version du logiciel cible" />
+            <datalist id="plc-model">{VERSION_HINTS[p.vendor].model.map((m) => <option key={m} value={m} />)}</datalist>
+            <datalist id="plc-version">{VERSION_HINTS[p.vendor].version.map((m) => <option key={m} value={m} />)}</datalist>
           </div>
         </div>
         <span className="flex items-center gap-1.5 text-xs text-muted">{saveLabel[0]}{saveLabel[1]}</span>
