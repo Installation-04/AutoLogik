@@ -1,14 +1,16 @@
 import json
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
-from backend.ai import generate
+from backend import docs
+from backend.ai import generate, review
 from backend.ai.providers import AIError
 from backend.database import get_db
 from backend.models import Program
+from backend.plc import analysis
 from backend.plc.ir import ProgramContent
 from backend.routers.settings import ai_config, load
 
@@ -36,5 +38,58 @@ def generate_program(pid: str, data: GenerateIn, db: Session = Depends(get_db)):
         return generate.run(ai_config(db), p.vendor, current, history, data.prompt,
                             spec=data.spec if data.spec is not None else p.spec, conventions=settings["ai_conventions"], scope=data.scope, target=data.target,
                        platform=" ".join(x for x in (p.plc_model, p.plc_version) if x.strip()))
+    except AIError as exc:
+        raise HTTPException(502, str(exc)) from exc
+
+
+def _platform(p: Program) -> str:
+    return " ".join(x for x in (p.plc_model, p.plc_version) if x.strip())
+
+
+class AnalyzeIn(BaseModel):
+    content: ProgramContent | None = None     # état courant de l'éditeur
+    spec: str | None = None
+    ai: bool = False                          # ajoute la revue par IA (envoie le programme au fournisseur configuré)
+    focus: Literal["general", "explain", "safety", "optimize"] = "general"
+
+
+@router.post("/programs/{pid}/analyze")
+def analyze_program(pid: str, data: AnalyzeIn, db: Session = Depends(get_db)):
+    """Analyse statique (références croisées, constats, statistiques) + revue IA optionnelle."""
+    p = db.get(Program, pid)
+    if not p:
+        raise HTTPException(404, "Programme introuvable")
+    content = data.content or ProgramContent.model_validate(json.loads(p.content))
+    out = analysis.analyze(p.vendor, content)
+    out["review"] = None
+    if data.ai:
+        try:
+            out["review"] = review.review(ai_config(db), p.vendor, content, data.spec if data.spec is not None else p.spec, _platform(p), data.focus, out)
+        except AIError as exc:
+            raise HTTPException(502, str(exc)) from exc
+    return out
+
+
+@router.post("/documents/extract")
+def extract_document(file: UploadFile = File(...)):
+    """Extrait le texte d'un devis / cahier des charges (PDF, DOCX, XLSX, TXT…). Rien n'est conservé sur le serveur."""
+    data = file.file.read(docs.MAX_BYTES + 1)
+    try:
+        return docs.extract(file.filename or "document", data)
+    except docs.DocError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+class QuoteIn(BaseModel):
+    text: str | None = Field(default=None, max_length=300_000)   # défaut : le cahier des charges enregistré
+
+
+@router.post("/programs/{pid}/quote/analyze")
+def analyze_quote(pid: str, data: QuoteIn, db: Session = Depends(get_db)):
+    p = db.get(Program, pid)
+    if not p:
+        raise HTTPException(404, "Programme introuvable")
+    try:
+        return review.analyze_quote(ai_config(db), p.vendor, data.text if data.text is not None else p.spec, _platform(p))
     except AIError as exc:
         raise HTTPException(502, str(exc)) from exc
