@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import Folder, Program, utcnow
-from backend.plc import ladder
-from backend.plc.ir import Issue, ProgramContent, Vendor
+from backend.plc import fbd, ladder
+from backend.plc.ir import AOI, Issue, ProgramContent, Vendor
 from backend.plc.validate import validate
 from backend.samples import SAMPLES
 
@@ -191,6 +191,16 @@ class LadderIn(BaseModel):
 @router.post("/ladder")
 def parse_ladder(data: LadderIn):
     return {"rungs": ladder.parse_routine(data.code)}
+
+
+class FbdIn(BaseModel):
+    code: str = Field(max_length=200_000)
+    aois: list[AOI] = []
+
+
+@router.post("/fbd")
+def parse_fbd(data: FbdIn):
+    return fbd.parse(data.code, data.aois).dump()
 
 
 @router.post("/samples", status_code=201)

@@ -2,8 +2,11 @@ export type Vendor = "rockwell" | "siemens" | "schneider";
 export type Direction = "local" | "input" | "output";
 
 export interface Tag { name: string; data_type: string; description: string; initial: string | null; direction: Direction; address: string }
-export interface Routine { name: string; language: "ST" | "RLL"; description: string; code: string; is_main: boolean }
-export interface Content { tags: Tag[]; routines: Routine[] }
+export type Language = "ST" | "RLL" | "FBD";
+export interface Routine { name: string; language: Language; description: string; code: string; is_main: boolean }
+export interface Param { name: string; data_type: string; usage: "input" | "output" | "inout"; description: string; required: boolean; visible: boolean; default: string | null }
+export interface AOI { name: string; description: string; revision: string; parameters: Param[]; locals: Tag[]; routines: Routine[] }
+export interface Content { tags: Tag[]; routines: Routine[]; aois: AOI[] }
 export interface Issue { level: "error" | "warning" | "info"; where: string; message: string }
 
 export interface Proposal { program: Content; issues: Issue[]; repaired: boolean }
@@ -33,4 +36,9 @@ export const VENDOR_LONG: Record<Vendor, string> = {
   siemens: "Siemens · TIA Portal",
   schneider: "Schneider · Machine Expert",
 };
-export const emptyContent = (): Content => ({ tags: [], routines: [] });
+export const emptyContent = (): Content => ({ tags: [], routines: [], aois: [] });
+
+export interface FbdNode { id: number; net: number; col: number; row: number; kind: "in" | "out" | "block"; label?: string; literal?: boolean; type?: string; inst?: string; ins?: string[]; outs?: string[]; stateful?: boolean }
+export interface FbdEdge { from: number; from_pin: string | null; to: number; to_pin: string }
+export interface FbdNetwork { number: number; comment: string; text: string; error: string | null; row: number; rows: number }
+export interface FbdGraph { nodes: FbdNode[]; edges: FbdEdge[]; networks: FbdNetwork[]; errors: { net: number; level: string; message: string }[] }

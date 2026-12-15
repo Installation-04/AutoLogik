@@ -21,7 +21,8 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 ## Fonctionnalités
 
 - **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable.
-- **Aperçu ladder** en direct avant l'export, avec éditeur de code coloré (RLL en texte « Logix », ST).
+- **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
+- **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
 - **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
 - **Export** : Rockwell **L5X** (import Studio 5000) + CSV de tags, Siemens **SCL** (source externe TIA Portal), Schneider **PLCopen XML**, CSV générique, JSON natif. **Import L5X** pour reprendre un programme existant.
 - **Validation statique** : noms, doublons, types, arguments d'instructions, tags non déclarés, double-bobine, blocs ST non fermés. Les erreurs bloquent l'export.
@@ -37,6 +38,10 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 | Assistant IA | Export |
 |---|---|
 | ![](docs/screenshots/05-assistant.png) | ![](docs/screenshots/04-export.png) |
+
+| FBD | AOI |
+|---|---|
+| ![](docs/screenshots/08-fbd.png) | ![](docs/screenshots/09-aoi.png) |
 
 ## Installation
 
@@ -62,9 +67,9 @@ Données : `%APPDATA%\AutoLogik` (Windows) ou `~/.local/share/autologik`, modifi
 
 | Fabricant | Logiciel | Export | Langages générés |
 |---|---|---|---|
-| Rockwell / Allen-Bradley | Studio 5000 | `.L5X` (programme), CSV de tags | Ladder (RLL), ST |
-| Siemens | TIA Portal | `.scl` (source externe) | SCL |
-| Schneider Electric | Machine Expert | PLCopen XML (TC6 v2.01) | ST |
+| Rockwell / Allen-Bradley | Studio 5000 | `.L5X` (programme ou AOI seule), CSV de tags | Ladder (RLL), FBD, ST, AOI |
+| Siemens | TIA Portal | `.scl` (source externe, AOI → FB) | SCL (ladder et FBD convertis) |
+| Schneider Electric | Machine Expert | PLCopen XML (TC6 v2.01) | ST, FBD natif, FB (ladder converti en ST) |
 
 ### Ce qui est validé… et ce qui ne l'est pas
 
@@ -76,7 +81,7 @@ Les formats sont écrits d'après la documentation publique ([Rockwell – Impor
 
 👉 Si un import échoue, ouvre une *issue* avec le message d'erreur et un export de référence (L5X / CSV) : le générateur sera aligné dessus.
 
-Limites actuelles : le ladder n'est généré que pour Rockwell (Siemens/Schneider : texte structuré), tous les tags sont à portée programme, les types TIMER/COUNTER sont déclarés sans valeurs membres sauf préréglage.
+Limites actuelles : le ladder n'est exporté nativement que pour Rockwell (Siemens/Schneider : converti en texte structuré, avec avertissements pour les instructions non convertibles, ex. `ONS`) ; le FBD natif existe pour Rockwell (blocs AND/OR/XOR/NOT/ADD/SUB/MUL/DIV/comparaisons/TON/TOF/CTU et AOI) et PLCopen ; l'import L5X ne relit pas le FBD ; tous les tags sont à portée programme, les types TIMER/COUNTER sont déclarés sans valeurs membres sauf préréglage.
 
 ## Fournisseurs d'IA
 
@@ -99,11 +104,11 @@ frontend/  React + Vite + Tailwind (servi par l'API)
 desktop.py lanceur de fenêtre ; build_exe.py → PyInstaller
 ```
 
-Tests : `pip install -r requirements-dev.txt && python -m pytest` (28 tests).
+Tests : `pip install -r requirements-dev.txt && python -m pytest` (44 tests).
 
 ## Feuille de route
 
 - Validation des formats avec de vrais exports (L5X, CSV, TIA, Machine Expert)
-- Ladder pour Siemens (LAD) et Schneider
+- Ladder natif pour Siemens (LAD) et Schneider (LD) ; import FBD
 - Chiffrement de la clé API (DPAPI / trousseau Windows)
 - Types de données utilisateur (UDT) et portée contrôleur

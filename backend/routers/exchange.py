@@ -28,7 +28,7 @@ def _safe(name: str) -> str:
 
 
 @router.get("/programs/{pid}/export/{target}")
-def export(pid: str, target: str, revision: str | None = None, controller: str | None = None, db: Session = Depends(get_db)):
+def export(pid: str, target: str, revision: str | None = None, controller: str | None = None, aoi: str | None = None, db: Session = Depends(get_db)):
     p = db.get(Program, pid)
     t = TARGETS.get(target)
     if not p:
@@ -39,7 +39,10 @@ def export(pid: str, target: str, revision: str | None = None, controller: str |
     s = load(db)
     if any(i.level == "error" for i in validate(p.vendor, content)):
         raise HTTPException(422, "Le programme contient des erreurs : corrige-les avant d'exporter (onglet Validation).")
-    body = t.build(_safe(p.name), content, revision=revision or s["rockwell_revision"], controller=controller or s["controller_name"])
+    try:
+        body = t.build(_safe(p.name), content, revision=revision or s["rockwell_revision"], controller=controller or s["controller_name"], aoi=aoi)
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
     filename = f"{_safe(p.name)}.{t.ext}"
     return Response(body.encode("utf-8"), media_type=f"{t.mime}; charset=utf-8",
                     headers={"Content-Disposition": f"attachment; filename=\"{filename}\"; filename*=UTF-8''{quote(filename)}"})

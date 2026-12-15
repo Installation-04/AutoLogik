@@ -9,17 +9,18 @@ export default function ExportModal({ program, onClose }: { program: Program; on
   const [targets, setTargets] = useState<ExportTarget[]>([]);
   const [rev, setRev] = useState("32.00");
   const [ctrl, setCtrl] = useState("Controller");
+  const [aoi, setAoi] = useState(program.content.aois[0]?.name ?? "");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState("");
 
   useEffect(() => {
-    api.get<ExportTarget[]>("/api/export/targets").then((t) => setTargets(t.filter((x) => x.vendors.includes(program.vendor))));
+    api.get<ExportTarget[]>("/api/export/targets").then((t) => setTargets(t.filter((x) => x.vendors.includes(program.vendor) && (x.id !== "aoi-l5x" || program.content.aois.length > 0))));
     api.get<{ settings: Settings }>("/api/settings").then((r) => { setRev(r.settings.rockwell_revision); setCtrl(r.settings.controller_name); });
   }, [program.vendor]);
 
   async function run(t: ExportTarget) {
     setBusy(t.id); setError("");
-    const qs = program.vendor === "rockwell" ? `?revision=${encodeURIComponent(rev)}&controller=${encodeURIComponent(ctrl)}` : "";
+    const qs = program.vendor === "rockwell" ? `?revision=${encodeURIComponent(rev)}&controller=${encodeURIComponent(ctrl)}${t.id === "aoi-l5x" ? `&aoi=${encodeURIComponent(aoi)}` : ""}` : "";
     try { toast("ok", `Fichier enregistré : ${await download(`/api/programs/${program.id}/export/${t.id}${qs}`, `${program.name}.${t.ext}`)}`); }
     catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     finally { setBusy(null); }
@@ -34,6 +35,11 @@ export default function ExportModal({ program, onClose }: { program: Program; on
             <div className="min-w-0 flex-1">
               <p className="text-[13.5px] font-medium">{t.label} <span className="font-mono text-xs text-muted">.{t.ext}</span></p>
               <p className="text-xs leading-relaxed text-muted">{t.hint}</p>
+              {t.id === "aoi-l5x" && program.content.aois.length > 1 && (
+                <select className="input mt-2 !w-auto !py-1" value={aoi} onChange={(e) => setAoi(e.target.value)} aria-label="AOI à exporter">
+                  {program.content.aois.map((a) => <option key={a.name}>{a.name}</option>)}
+                </select>
+              )}
             </div>
             <button className="btn btn-primary" disabled={!!busy} onClick={() => run(t)}><Download size={14} /> {busy === t.id ? "…" : "Exporter"}</button>
           </div>

@@ -61,7 +61,7 @@ export default function TagsTab({ program, onChange }: { program: Program; onCha
             {!rows.length && <tr><td colSpan={7} className="py-12 text-center text-muted">{tags.length ? "Aucun tag ne correspond au filtre." : "Aucun tag. Ajoute-en un, ou laisse l'assistant les déclarer."}</td></tr>}
           </tbody>
         </table>
-        <datalist id={`types-${program.vendor}`}>{TYPES[program.vendor].map((t) => <option key={t} value={t} />)}</datalist>
+        <datalist id={`types-${program.vendor}`}>{[...TYPES[program.vendor], ...program.content.aois.map((a) => a.name)].map((t) => <option key={t} value={t} />)}</datalist>
       </div>
       <p className="mt-2 text-xs text-muted">Tape un nom pour modifier. Pour un TIMER, « Valeur init. » = préréglage en millisecondes. Les tableaux s'écrivent <code className="font-mono">DINT[10]</code>.</p>
     </div>

@@ -57,7 +57,7 @@ def test_import_l5x_roundtrip(client, prog):
 def test_samples_all_valid_and_exportable(client):
     assert client.post("/api/samples").status_code == 201
     programs = client.get("/api/tree").json()["programs"]
-    assert len(programs) == 4
+    assert len(programs) == 5
     for p in programs:
         issues = client.post("/api/validate", json={"vendor": p["vendor"], "content": client.get(f"/api/programs/{p['id']}").json()["content"]}).json()
         assert not [i for i in issues if i["level"] == "error"], (p["name"], issues)

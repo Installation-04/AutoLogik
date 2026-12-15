@@ -4,10 +4,11 @@ const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replac
 const ST_KW = "IF|THEN|ELSE|ELSIF|END_IF|FOR|TO|BY|DO|END_FOR|WHILE|END_WHILE|REPEAT|UNTIL|END_REPEAT|CASE|OF|END_CASE|AND|OR|XOR|NOT|MOD|TRUE|FALSE|EXIT|RETURN";
 const RE = {
   ST: new RegExp(`(\\/\\/[^\\n]*|\\(\\*[\\s\\S]*?\\*\\))|('(?:[^'$\\n]|\\$.)*')|\\b(${ST_KW})\\b|\\b(\\d+(?:\\.\\d+)?)\\b|(:=|[;,])`, "gi"),
+  FBD: /(\/\/[^\n]*)|(?!)()|\b(TRUE|FALSE)\b|(\b\w+#[\w.:]+|\b\d+(?:\.\d+)?\b)|(:=|[(),;:])|\b([A-Za-z_]\w*)(?=\s*\()/gi,
   RLL: /(\/\/[^\n]*)|(?!)()|(?!)()|(\b\d+(?:\.\d+)?\b)|([[\],;?])|\b([A-Za-z_]\w*)(?=\()/g,
 };
 
-export function highlight(code: string, lang: "ST" | "RLL"): string {
+export function highlight(code: string, lang: "ST" | "RLL" | "FBD"): string {
   let out = "", last = 0;
   for (const m of code.matchAll(RE[lang])) {
     out += esc(code.slice(last, m.index));
@@ -20,7 +21,7 @@ export function highlight(code: string, lang: "ST" | "RLL"): string {
 }
 
 export default function CodeEditor({ value, onChange, language, placeholder }: {
-  value: string; onChange: (v: string) => void; language: "ST" | "RLL"; placeholder?: string;
+  value: string; onChange: (v: string) => void; language: "ST" | "RLL" | "FBD"; placeholder?: string;
 }) {
   const ta = useRef<HTMLTextAreaElement>(null);
   const pre = useRef<HTMLPreElement>(null);

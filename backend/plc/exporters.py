@@ -29,9 +29,21 @@ class Target:
     build: Callable[..., str]
 
 
+def _aoi_export(content: ProgramContent, o: dict) -> str:
+    if not content.aois:
+        raise ValueError("Ce programme ne contient aucune AOI.")
+    name = (o.get("aoi") or "").lower()
+    a = next((x for x in content.aois if x.name.lower() == name), content.aois[0] if not name else None)
+    if a is None:
+        raise ValueError(f"AOI « {o.get('aoi')} » introuvable.")
+    return rockwell.to_aoi_l5x(a, o.get("revision", "32.00"), o.get("controller", "Controller"))
+
+
 TARGETS: dict[str, Target] = {t.id: t for t in [
     Target("l5x", "Programme Studio 5000 (.L5X)", "Studio 5000 : clic droit sur Programs → Add → Import Program…", "L5X", "application/xml", ("rockwell",),
            lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"))),
+    Target("aoi-l5x", "AOI seule (.L5X)", "Studio 5000 : clic droit sur Add-On Instructions → Import Add-On Instruction… (choisis l'AOI)", "L5X", "application/xml", ("rockwell",),
+           lambda n, c, **o: _aoi_export(c, o)),
     Target("rockwell-csv", "Tags Studio 5000 (.CSV)", "Studio 5000 : Tools → Import Tags…", "csv", "text/csv", ("rockwell",),
            lambda n, c, **o: rockwell.to_tags_csv(n, c, o.get("revision", "32.00"))),
     Target("scl", "Source SCL TIA Portal (.scl)", "TIA Portal : Sources externes → Ajouter un fichier → Générer les blocs", "scl", "text/plain", ("siemens",),

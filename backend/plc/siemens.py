@@ -1,7 +1,8 @@
 """Siemens TIA Portal : source SCL externe (.scl) à importer via « Sources externes → Générer les blocs »."""
 import re
 
-from backend.plc.ir import ProgramContent
+from backend.plc.convert import routine_to_st
+from backend.plc.ir import AOI, ProgramContent, Tag
 
 TYPE_MAP = {"BOOL": "Bool", "BYTE": "Byte", "WORD": "Word", "DWORD": "DWord", "INT": "Int", "DINT": "DInt", "REAL": "Real",
             "LREAL": "LReal", "TIME": "Time", "STRING": "String", "CHAR": "Char", "TON": "TON_TIME", "TOF": "TOF_TIME",
@@ -22,28 +23,61 @@ def prefix_locals(code: str, names: set[str]) -> str:
 
     def sub(m: re.Match) -> str:
         s = m.group(0)
-        return "#" + s if re.match(r"^[A-Za-z_]\w*$", s) and s.lower() in lower else s
+        if not (re.match(r"^[A-Za-z_]\w*$", s) and s.lower() in lower):
+            return s
+        before = m.string[:m.start()].rstrip()
+        after = m.string[m.end():].lstrip()
+        if before.endswith(("(", ",")) and after.startswith(":="):  # argument nommé d'un appel : Param := valeur
+            return s
+        return "#" + s
 
     return token.sub(sub, code)
 
 
-def to_scl(program_name: str, content: ProgramContent) -> str:
-    sections = {"input": [], "output": [], "local": []}
-    for t in content.tags:
-        init = f" := {t.initial}" if t.initial not in (None, "") else ""
-        note = " // " + " ".join(x for x in (t.address, t.description) if x) if (t.address or t.description) else ""
-        sections[t.direction].append(f"   {t.name} : {_type(t.data_type)}{init};{note}")
-    names = {t.name for t in content.tags}
-    body = []
-    for r in content.routines:
-        if r.language != "ST":
-            continue
-        body.append(f"   // ===== {r.name} =====" + (f" {r.description}" if r.description else ""))
-        body.extend("   " + line if line.strip() else "" for line in prefix_locals(r.code, names).splitlines())
+def _fb(name: str, description: str, sections: dict, tags: list[Tag], routines, aois: list[AOI], all_tags: list[Tag], warns: list[str],
+        known_types: set[str]) -> list[str]:
+    names = {t.name for t in tags}
+    body: list[str] = []
+    for r in routines:
+        code, w = routine_to_st(r, all_tags, aois)
+        warns.extend(w)
+        body.append(f"   // ===== {r.name} (source {r.language}) =====" + (f" {r.description}" if r.description else ""))
+        body.extend("   " + line if line.strip() else "" for line in prefix_locals(code, names).splitlines())
         body.append("")
-    block = ['FUNCTION_BLOCK "%s"' % program_name, "{ S7_Optimized_Access := 'TRUE' }", "VERSION : 0.1"]
-    for key, kw in (("input", "VAR_INPUT"), ("output", "VAR_OUTPUT"), ("local", "VAR")):
-        if sections[key]:
+    block = [f'FUNCTION_BLOCK "{name}"', "{ S7_Optimized_Access := 'TRUE' }", "VERSION : 0.1"]
+    if description:
+        block.append(f"// {description}")
+    for key, kw in (("input", "VAR_INPUT"), ("output", "VAR_OUTPUT"), ("inout", "VAR_IN_OUT"), ("local", "VAR")):
+        if sections.get(key):
             block += [kw, *sections[key], "END_VAR", ""]
-    block += ["BEGIN", *body, "END_FUNCTION_BLOCK", ""]
-    return "\n".join(block)
+    return block + ["BEGIN", *body, "END_FUNCTION_BLOCK", ""]
+
+
+def _decl(t_name: str, dt: str, initial, note: str, known: set[str]) -> str:
+    typ = f'"{dt.strip()}"' if dt.strip().lower() in known else _type(dt)
+    init = f" := {initial}" if initial not in (None, "") else ""
+    return f"   {t_name} : {typ}{init};" + (f" // {note}" if note else "")
+
+
+def to_scl(program_name: str, content: ProgramContent) -> str:
+    return to_scl_ex(program_name, content)[0]
+
+
+def to_scl_ex(program_name: str, content: ProgramContent) -> tuple[str, list[str]]:
+    """Retourne (source SCL, avertissements de conversion). Les AOI deviennent des FUNCTION_BLOCK ; ladder et FBD sont convertis en SCL."""
+    warns: list[str] = []
+    known = {a.name.lower() for a in content.aois}
+    out: list[str] = []
+    for a in content.aois:
+        sec = {"input": [], "output": [], "inout": [], "local": []}
+        for p in a.parameters:
+            sec[p.usage].append(_decl(p.name, p.data_type, p.default if p.usage != "inout" else None, p.description, known))
+        for t in a.locals:
+            sec["local"].append(_decl(t.name, t.data_type, t.initial, t.description, known))
+        ptags = [Tag(name=p.name, data_type=p.data_type) for p in a.parameters] + a.locals
+        out += _fb(a.name, a.description, sec, ptags, a.routines, content.aois, ptags, warns, known) + [""]
+    sec = {"input": [], "output": [], "local": []}
+    for t in content.tags:
+        sec[t.direction].append(_decl(t.name, t.data_type, t.initial, " ".join(x for x in (t.address, t.description) if x), known))
+    out += _fb(program_name, "", sec, content.tags, content.routines, content.aois, content.tags, warns, known)
+    return "\n".join(out), warns

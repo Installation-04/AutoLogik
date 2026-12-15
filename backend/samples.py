@@ -42,4 +42,26 @@ SAMPLES = [
              {"name": "Overload_OK", "data_type": "BOOL", "direction": "input", "address": "%IX0.1", "description": "Relais thermique OK"},
              {"name": "Pump_Run", "data_type": "BOOL", "direction": "output", "address": "%QX0.0", "description": "Contacteur pompe"}],
          "routines": [{"name": "PLC_PRG", "language": "ST", "is_main": True, "code": "Pump_Run := Pump_Request AND Overload_OK;"}]}},
+    {"name": "Pompe avec AOI (Rockwell)", "vendor": "rockwell",
+     "description": "AOI Pump_Ctrl (ladder) appelée depuis un programme en FBD et en ST.",
+     "content": {
+         "tags": [
+             {"name": "Auto_Cmd", "data_type": "BOOL", "description": "Commande automatique"},
+             {"name": "Fault_In", "data_type": "BOOL", "description": "Défaut thermique (vrai = défaut)"},
+             {"name": "Pump_Out", "data_type": "BOOL", "description": "Sortie contacteur pompe"},
+             {"name": "Pump1", "data_type": "Pump_Ctrl", "description": "Instance de l'AOI"},
+             {"name": "Level_Hi", "data_type": "BOOL", "description": "Niveau haut atteint"},
+             {"name": "Level", "data_type": "REAL", "description": "Niveau (%)"}],
+         "routines": [
+             {"name": "MainRoutine", "language": "FBD", "is_main": True, "description": "Réseau FBD",
+              "code": "// Niveau haut si > 80 %\nLevel_Hi := GT(Level, 80.0);\n// Pompe pilotée par l'AOI\nPump1: Pump_Ctrl(Cmd := AND(Auto_Cmd, NOT(Level_Hi)), Fault := Fault_In);\nPump_Out := Pump1.Run;"}],
+         "aois": [{
+             "name": "Pump_Ctrl", "description": "Commande de pompe avec défaut mémorisé", "revision": "1.0",
+             "parameters": [
+                 {"name": "Cmd", "data_type": "BOOL", "usage": "input", "description": "Demande de marche"},
+                 {"name": "Fault", "data_type": "BOOL", "usage": "input", "description": "Défaut externe"},
+                 {"name": "Run", "data_type": "BOOL", "usage": "output", "description": "Commande de sortie"}],
+             "locals": [{"name": "Latched", "data_type": "BOOL", "description": "Défaut mémorisé"}],
+             "routines": [{"name": "Logic", "language": "RLL", "is_main": True,
+                           "code": "// Défaut mémorisé\nXIC(Fault)OTL(Latched);\n// Marche si demandée et sans défaut\nXIC(Cmd)XIO(Latched)OTE(Run);"}]}]}},
 ]

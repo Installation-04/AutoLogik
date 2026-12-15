@@ -5,7 +5,7 @@ import type { ChatMsg, Content, Issue, Program, Settings } from "../types";
 import { Spinner, useToast } from "../components/ui";
 
 const SUGGESTIONS: Record<string, string[]> = {
-  rockwell: ["Démarrage/arrêt moteur avec auto-maintien, arrêt NF et voyant de marche", "Délai de 5 s avant démarrage du convoyeur avec avertisseur sonore", "Régulation de niveau d'un réservoir avec hystérésis et défaut capteur"],
+  rockwell: ["Démarrage/arrêt moteur avec auto-maintien, arrêt NF et voyant de marche", "Délai de 5 s avant démarrage du convoyeur avec avertisseur sonore", "Régulation de niveau d'un réservoir avec hystérésis et défaut capteur", "Crée une AOI Pump_Ctrl (commande, défaut mémorisé, sortie) et appelle-la en FBD"],
   siemens: ["Commande de convoyeur en SCL avec délai de redémarrage et arrêt d'urgence", "Machine à états simple : arrêt, marche, défaut avec acquittement", "Mise à l'échelle d'une entrée analogique 4-20 mA en SCL"],
   schneider: ["Commande de pompe marche/arrêt avec relais thermique et défaut", "Séquence de 3 vérins avec fins de course et temporisation de sécurité", "Mise à l'échelle d'une entrée analogique avec détection de câble coupé"],
 };
