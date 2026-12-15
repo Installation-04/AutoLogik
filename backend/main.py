@@ -1,34 +1,71 @@
-from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+import logging
+from contextlib import asynccontextmanager
+from pathlib import Path
+import sys
 
-from backend.database import engine, Base
-from backend.routers import workflows, executions
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
-Base.metadata.create_all(bind=engine)
+from backend import backup, config
+from backend.database import init_db
+from backend.plc.ir import VENDORS
+from backend.routers import ai, backups, exchange, library, settings
 
-app = FastAPI(
-    title="AutoLogik",
-    description="Workflow Automation Platform",
-    version="1.0.0",
-)
-
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://localhost:3000", "http://localhost:4173"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
-app.include_router(workflows.router, prefix="/api/workflows", tags=["workflows"])
-app.include_router(executions.router, prefix="/api/executions", tags=["executions"])
+log = logging.getLogger("autologik")
 
 
-@app.get("/")
-def root():
-    return {"message": "AutoLogik API", "version": "1.0.0"}
+def _dist() -> Path:
+    base = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))  # PyInstaller : dossier d'extraction
+    return base / "frontend" / "dist"
+
+
+DIST = _dist()
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    init_db()
+    try:
+        backup.auto_backup_if_due()
+    except Exception:  # noqa: BLE001 - une sauvegarde ratée ne doit jamais empêcher de démarrer
+        log.exception("Sauvegarde automatique impossible")
+    yield
+
+
+app = FastAPI(title="AutoLogik", description="Programmation d'automates assistée par IA", version=config.VERSION, lifespan=lifespan)
+
+# Application locale : pas de CORS ouvert, l'UI est servie par le même serveur (127.0.0.1).
+app.include_router(library.router, prefix="/api", tags=["bibliothèque"])
+app.include_router(exchange.router, prefix="/api", tags=["import/export"])
+app.include_router(ai.router, prefix="/api", tags=["ia"])
+app.include_router(settings.router, prefix="/api/settings", tags=["paramètres"])
+app.include_router(backups.router, prefix="/api/backups", tags=["sauvegardes"])
 
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "version": config.VERSION}
+
+
+@app.get("/api/meta")
+def meta():
+    return {"version": config.VERSION, "vendors": VENDORS, "data_dir": str(config.DATA_DIR)}
+
+
+if DIST.is_dir():
+    app.mount("/assets", StaticFiles(directory=DIST / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    def spa(path: str):
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        target = (DIST / path).resolve()
+        if path and target.is_file() and DIST.resolve() in target.parents:
+            return FileResponse(target)
+        return FileResponse(DIST / "index.html")
+else:
+
+    @app.get("/")
+    def root():
+        return {"message": "AutoLogik API", "version": config.VERSION, "docs": "/docs"}

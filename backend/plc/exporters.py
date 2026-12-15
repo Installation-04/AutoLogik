@@ -1,0 +1,45 @@
+"""Registre des cibles d'export."""
+import csv
+import io
+import json
+from dataclasses import dataclass
+from typing import Callable
+
+from backend.plc import rockwell, schneider, siemens
+from backend.plc.ir import ProgramContent
+
+
+def generic_csv(name: str, content: ProgramContent) -> str:
+    out = io.StringIO()
+    w = csv.writer(out, lineterminator="\r\n")
+    w.writerow(["name", "data_type", "direction", "address", "initial", "description"])
+    for t in content.tags:
+        w.writerow([t.name, t.data_type, t.direction, t.address, t.initial or "", t.description])
+    return "﻿" + out.getvalue()  # BOM : Excel ouvre l'UTF-8 correctement
+
+
+@dataclass
+class Target:
+    id: str
+    label: str
+    hint: str
+    ext: str
+    mime: str
+    vendors: tuple[str, ...]
+    build: Callable[..., str]
+
+
+TARGETS: dict[str, Target] = {t.id: t for t in [
+    Target("l5x", "Programme Studio 5000 (.L5X)", "Studio 5000 : clic droit sur Programs → Add → Import Program…", "L5X", "application/xml", ("rockwell",),
+           lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"))),
+    Target("rockwell-csv", "Tags Studio 5000 (.CSV)", "Studio 5000 : Tools → Import Tags…", "csv", "text/csv", ("rockwell",),
+           lambda n, c, **o: rockwell.to_tags_csv(n, c, o.get("revision", "32.00"))),
+    Target("scl", "Source SCL TIA Portal (.scl)", "TIA Portal : Sources externes → Ajouter un fichier → Générer les blocs", "scl", "text/plain", ("siemens",),
+           lambda n, c, **o: siemens.to_scl(n, c)),
+    Target("plcopen", "PLCopen XML (.xml)", "Machine Expert : Projet → Importer PLCopenXML…", "xml", "application/xml", ("schneider", "siemens", "rockwell"),
+           lambda n, c, **o: schneider.to_plcopen(n, c)),
+    Target("csv", "Liste de tags (CSV générique)", "Excel / documentation / import vers d'autres outils", "csv", "text/csv", ("rockwell", "siemens", "schneider"),
+           lambda n, c, **o: generic_csv(n, c)),
+    Target("json", "Projet AutoLogik (.json)", "Partage / sauvegarde d'un seul programme", "json", "application/json", ("rockwell", "siemens", "schneider"),
+           lambda n, c, **o: json.dumps({"name": n, "content": c.model_dump()}, indent=2, ensure_ascii=False)),
+]}
