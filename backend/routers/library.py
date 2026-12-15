@@ -8,8 +8,8 @@ from sqlalchemy.orm import Session
 
 from backend.database import get_db
 from backend.models import Folder, Program, utcnow
-from backend.plc import ladder
-from backend.plc.ir import Issue, ProgramContent, Vendor
+from backend.plc import fbd, ladder
+from backend.plc.ir import AOI, Issue, ProgramContent, Vendor
 from backend.plc.validate import validate
 from backend.samples import SAMPLES
 
@@ -18,7 +18,7 @@ router = APIRouter()
 
 def _prog_out(p: Program, full: bool = True) -> dict:
     base = {"id": p.id, "folder_id": p.folder_id, "name": p.name, "vendor": p.vendor, "description": p.description,
-            "updated_at": p.updated_at.isoformat() + "Z"}
+            "plc_model": p.plc_model, "plc_version": p.plc_version, "updated_at": p.updated_at.isoformat() + "Z"}
     if full:
         base |= {"spec": p.spec, "content": json.loads(p.content), "chat": json.loads(p.chat),
                  "created_at": p.created_at.isoformat() + "Z"}
@@ -101,6 +101,8 @@ class ProgramIn(BaseModel):
     folder_id: str | None = None
     description: str = ""
     spec: str = ""
+    plc_model: str = Field(default="", max_length=60)
+    plc_version: str = Field(default="", max_length=30)
     content: ProgramContent = ProgramContent()
 
 
@@ -109,7 +111,7 @@ def create_program(data: ProgramIn, db: Session = Depends(get_db)):
     if data.folder_id and not db.get(Folder, data.folder_id):
         raise HTTPException(404, "Dossier introuvable")
     p = Program(name=data.name.strip(), vendor=data.vendor, folder_id=data.folder_id, description=data.description,
-                spec=data.spec, content=data.content.model_dump_json())
+                spec=data.spec, plc_model=data.plc_model.strip(), plc_version=data.plc_version.strip(), content=data.content.model_dump_json())
     db.add(p)
     db.commit()
     return _prog_out(p)
@@ -132,6 +134,8 @@ class ProgramPatch(BaseModel):
     vendor: Vendor | None = None
     description: str | None = None
     spec: str | None = None
+    plc_model: str | None = Field(default=None, max_length=60)
+    plc_version: str | None = Field(default=None, max_length=30)
     content: ProgramContent | None = None
     chat: list[dict] | None = None
     folder_id: str | None = None
@@ -141,10 +145,10 @@ class ProgramPatch(BaseModel):
 @router.patch("/programs/{pid}")
 def patch_program(pid: str, data: ProgramPatch, db: Session = Depends(get_db)):
     p = _get(db, pid)
-    for f in ("name", "vendor", "description", "spec"):
+    for f in ("name", "vendor", "description", "spec", "plc_model", "plc_version"):
         v = getattr(data, f)
         if v is not None:
-            setattr(p, f, v.strip() if f == "name" else v)
+            setattr(p, f, v.strip() if f in ("name", "plc_model", "plc_version") else v)
     if data.content is not None:
         p.content = data.content.model_dump_json()
     if data.chat is not None:
@@ -168,7 +172,7 @@ def delete_program(pid: str, db: Session = Depends(get_db)):
 def duplicate_program(pid: str, db: Session = Depends(get_db)):
     src = _get(db, pid)
     p = Program(name=f"{src.name} (copie)", vendor=src.vendor, folder_id=src.folder_id, description=src.description,
-                spec=src.spec, content=src.content)
+                spec=src.spec, plc_model=src.plc_model, plc_version=src.plc_version, content=src.content)
     db.add(p)
     db.commit()
     return _prog_out(p)
@@ -191,6 +195,16 @@ class LadderIn(BaseModel):
 @router.post("/ladder")
 def parse_ladder(data: LadderIn):
     return {"rungs": ladder.parse_routine(data.code)}
+
+
+class FbdIn(BaseModel):
+    code: str = Field(max_length=200_000)
+    aois: list[AOI] = []
+
+
+@router.post("/fbd")
+def parse_fbd(data: FbdIn):
+    return fbd.parse(data.code, data.aois).dump()
 
 
 @router.post("/samples", status_code=201)

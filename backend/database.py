@@ -34,3 +34,10 @@ def init_db() -> None:
     from backend import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+    # migration légère : colonnes ajoutées après la première version (SQLite n'ajoute pas de colonne via create_all)
+    from sqlalchemy import inspect, text
+    cols = {c["name"] for c in inspect(engine).get_columns("programs")}
+    with engine.begin() as cx:
+        for col in ("plc_model", "plc_version"):
+            if col not in cols:
+                cx.execute(text(f"ALTER TABLE programs ADD COLUMN {col} VARCHAR(60) NOT NULL DEFAULT ''"))

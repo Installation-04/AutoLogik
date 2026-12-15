@@ -34,6 +34,8 @@ class Program(Base):
     vendor: Mapped[str] = mapped_column(String(20), default="rockwell")  # rockwell | siemens | schneider
     description: Mapped[str] = mapped_column(Text, default="")
     spec: Mapped[str] = mapped_column(Text, default="")        # cahier des charges / notes
+    plc_model: Mapped[str] = mapped_column(String(60), default="")    # automate cible (ex. 1756-L83E, S7-1500, M241)
+    plc_version: Mapped[str] = mapped_column(String(30), default="")  # version du logiciel/firmware cible (ex. 32.00, V18)
     content: Mapped[str] = mapped_column(Text, default='{"tags":[],"routines":[]}')  # JSON (voir plc/ir.py)
     chat: Mapped[str] = mapped_column(Text, default="[]")      # historique de l'assistant
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

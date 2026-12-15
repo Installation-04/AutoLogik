@@ -1,21 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Check, AlertCircle, Download, FileCode2, Info, Loader2, NotebookPen, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
+import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, Loader2, NotebookPen, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
 import { api } from "../api";
 import type { Content, Issue, Program, Vendor } from "../types";
-import { VENDOR_LONG } from "../types";
+import { VENDOR_LONG, VERSION_HINTS } from "../types";
 import { VendorDot, useToast } from "../components/ui";
 import AssistantTab from "./AssistantTab";
 import LogicTab from "./LogicTab";
 import TagsTab from "./TagsTab";
+import AoiTab from "./AoiTab";
 import ExportModal from "./ExportModal";
 
-type TabId = "assistant" | "logic" | "tags" | "checks" | "notes";
+type TabId = "assistant" | "logic" | "aoi" | "tags" | "checks" | "notes";
 type Save = "saved" | "dirty" | "saving" | "error";
+
+const program_vendor_label = (v: Vendor) => (v === "rockwell" ? "AOI" : "Blocs (FB)");
 
 export default function ProgramView({ initial, onMeta, onOpenSettings }: { initial: Program; onMeta: () => void; onOpenSettings: () => void }) {
   const toast = useToast();
   const [p, setP] = useState<Program>(initial);
-  const [tab, setTab] = useState<TabId>(() => (initial.content.routines.length || initial.content.tags.length ? "logic" : "assistant"));
+  const [tab, setTab] = useState<TabId>(() => (initial.content.routines.length || initial.content.tags.length || initial.content.aois.length ? "logic" : "assistant"));
   const [save, setSave] = useState<Save>("saved");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [exporting, setExporting] = useState(false);
@@ -67,6 +70,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
   const tabs: { id: TabId; label: string; icon: typeof Sparkles; badge?: React.ReactNode }[] = [
     { id: "assistant", label: "Assistant IA", icon: Sparkles },
     { id: "logic", label: "Logique", icon: FileCode2, badge: p.content.routines.length || undefined },
+    { id: "aoi", label: program_vendor_label(p.vendor), icon: Box, badge: p.content.aois.length || undefined },
     { id: "tags", label: "Tags", icon: TagsIcon, badge: p.content.tags.length || undefined },
     { id: "checks", label: "Validation", icon: ShieldCheck, badge: errors ? <span className="rounded-full bg-err/20 px-1.5 text-[11px] font-semibold text-err">{errors}</span> : warnings ? <span className="rounded-full bg-warn/20 px-1.5 text-[11px] font-semibold text-warn">{warnings}</span> : undefined },
     { id: "notes", label: "Notes", icon: NotebookPen },
@@ -85,6 +89,13 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
             <select value={p.vendor} onChange={(e) => patch({ vendor: e.target.value as Vendor })} className="cursor-pointer bg-transparent outline-none hover:text-ink" aria-label="Fabricant">
               {(Object.keys(VENDOR_LONG) as Vendor[]).map((v) => <option key={v} value={v} className="bg-panel">{VENDOR_LONG[v]}</option>)}
             </select>
+            <span aria-hidden>·</span>
+            <input list="plc-model" value={p.plc_model ?? ""} onChange={(e) => patch({ plc_model: e.target.value })} placeholder="Modèle d'automate"
+              className="w-40 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Modèle d'automate" />
+            <input list="plc-version" value={p.plc_version ?? ""} onChange={(e) => patch({ plc_version: e.target.value })} placeholder={VERSION_HINTS[p.vendor].versionLabel}
+              className="w-48 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Version du logiciel cible" />
+            <datalist id="plc-model">{VERSION_HINTS[p.vendor].model.map((m) => <option key={m} value={m} />)}</datalist>
+            <datalist id="plc-version">{VERSION_HINTS[p.vendor].version.map((m) => <option key={m} value={m} />)}</datalist>
           </div>
         </div>
         <span className="flex items-center gap-1.5 text-xs text-muted">{saveLabel[0]}{saveLabel[1]}</span>
@@ -112,6 +123,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
       <div className="min-h-0 flex-1 overflow-auto bg-bg">
         {tab === "assistant" && <AssistantTab program={p} onPatch={patch} onApply={(c) => { setUndo(p.content); setContent(c); setTab("logic"); }} onOpenSettings={onOpenSettings} />}
         {tab === "logic" && <LogicTab program={p} onChange={setContent} onAsk={() => setTab("assistant")} />}
+        {tab === "aoi" && <AoiTab program={p} onChange={setContent} />}
         {tab === "tags" && <TagsTab program={p} onChange={setContent} />}
         {tab === "checks" && <Checks issues={issues} />}
         {tab === "notes" && (

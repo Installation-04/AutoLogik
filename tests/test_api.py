@@ -57,7 +57,7 @@ def test_import_l5x_roundtrip(client, prog):
 def test_samples_all_valid_and_exportable(client):
     assert client.post("/api/samples").status_code == 201
     programs = client.get("/api/tree").json()["programs"]
-    assert len(programs) == 4
+    assert len(programs) == 5
     for p in programs:
         issues = client.post("/api/validate", json={"vendor": p["vendor"], "content": client.get(f"/api/programs/{p['id']}").json()["content"]}).json()
         assert not [i for i in issues if i["level"] == "error"], (p["name"], issues)
@@ -71,3 +71,16 @@ def test_settings_secret_never_returned(client):
     r = client.put("/api/settings", json={"values": {"ai_api_key": "", "ai_model": "m2"}}).json()  # clé vide = conservée
     assert r["settings"]["has_api_key"] is True and r["settings"]["ai_model"] == "m2"
     assert client.put("/api/settings", json={"values": {}, "clear_api_key": True}).json()["settings"]["has_api_key"] is False
+
+
+def test_target_version_drives_export(client):
+    body = {"name": "V", "vendor": "rockwell", "plc_model": "1756-L83E", "plc_version": "v34",
+            "content": {"tags": [{"name": "A", "data_type": "BOOL"}, {"name": "B", "data_type": "BOOL"}],
+                        "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(A)OTE(B);"}]}}
+    p = client.post("/api/programs", json=body).json()
+    assert p["plc_version"] == "v34" and client.get(f"/api/programs/{p['id']}").json()["plc_model"] == "1756-L83E"
+    assert 'SoftwareRevision="34.00"' in client.get(f"/api/programs/{p['id']}/export/l5x").text
+    assert 'SoftwareRevision="30.00"' in client.get(f"/api/programs/{p['id']}/export/l5x?revision=30.00").text
+    client.patch(f"/api/programs/{p['id']}", json={"vendor": "siemens", "plc_version": "V18", "plc_model": "S7-1500"})
+    assert client.get(f"/api/programs/{p['id']}/export/scl").text.startswith("// Cible déclarée : S7-1500 · V18")
+    assert "<!-- Cible déclarée : S7-1500 · V18 -->" in client.get(f"/api/programs/{p['id']}/export/plcopen").text
