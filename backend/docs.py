@@ -44,19 +44,20 @@ def _col(ref: str) -> int:
     return n - 1
 
 
-def _xlsx(data: bytes) -> str:
+def _xlsx_sheets(data: bytes) -> list[list[list[str]]]:
+    """Feuilles du classeur sous forme de lignes de cellules (texte)."""
     with zipfile.ZipFile(io.BytesIO(data)) as z:
         names = z.namelist()
         shared: list[str] = []
         if "xl/sharedStrings.xml" in names:
             for si in ET.fromstring(z.read("xl/sharedStrings.xml")).iter(f"{_S}si"):
                 shared.append("".join(t.text or "" for t in si.iter(f"{_S}t")))
-        sheets = sorted(n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n))
+        sheets = sorted((n for n in names if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", n)), key=lambda n: int(re.findall(r"\d+", n)[-1]))
         if not sheets:
             raise DocError("Fichier .xlsx invalide.")
         out = []
-        for i, name in enumerate(sheets, 1):
-            out.append(f"## Feuille {i}")
+        for name in sheets:
+            rows = []
             for row in ET.fromstring(z.read(name)).iter(f"{_S}row"):
                 cells: dict[int, str] = {}
                 for c in row.iter(f"{_S}c"):
@@ -71,8 +72,40 @@ def _xlsx(data: bytes) -> str:
                         val = v.text
                     cells[_col(c.get("r", "A1"))] = val
                 if cells:
-                    out.append("\t".join(cells.get(k, "") for k in range(max(cells) + 1)))
-        return "\n".join(out)
+                    rows.append([cells.get(k, "") for k in range(max(cells) + 1)])
+            out.append(rows)
+        return out
+
+
+def _xlsx(data: bytes) -> str:
+    lines = []
+    for i, rows in enumerate(_xlsx_sheets(data), 1):
+        lines.append(f"## Feuille {i}")
+        lines += ["\t".join(r) for r in rows]
+    return "\n".join(lines)
+
+
+def table_rows(filename: str, data: bytes) -> list[list[list[str]]]:
+    """Tableaux (une liste de lignes par feuille) d'un CSV/TSV ou d'un XLSX."""
+    import csv
+    if len(data) > MAX_BYTES:
+        raise DocError(f"Fichier trop volumineux (max {MAX_BYTES // 1024 // 1024} Mo).")
+    ext = "." + filename.rsplit(".", 1)[-1].lower() if "." in filename else ""
+    try:
+        if ext == ".xlsx":
+            return _xlsx_sheets(data)
+        if ext in (".csv", ".tsv", ".txt"):
+            text = _decode(data)
+            try:
+                dialect = csv.Sniffer().sniff(text[:4096], delimiters=",;\t|")
+            except csv.Error:
+                dialect = csv.excel
+            return [[[c.strip() for c in row] for row in csv.reader(io.StringIO(text), dialect) if any(c.strip() for c in row)]]
+    except zipfile.BadZipFile as exc:
+        raise DocError("Fichier corrompu ou format incorrect.") from exc
+    except ET.ParseError as exc:
+        raise DocError("Contenu XML illisible dans le fichier.") from exc
+    raise DocError("Format non supporté : utilise un fichier CSV ou XLSX.")
 
 
 def _pdf(data: bytes) -> tuple[str, int]:

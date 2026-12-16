@@ -58,3 +58,13 @@ export interface Analysis {
 }
 export interface QuoteAnalysis { summary: string; questions: string[]; tags: Tag[] }
 export interface ExtractedDoc { name: string; text: string; chars: number; truncated: boolean; pages: number | null }
+
+export interface Version { id: string; label: string; auto: boolean; created_at: string; tags: number; routines: number; aois: number }
+export interface RoutineDiff { name: string; status: "added" | "removed" | "changed"; language: string; fields?: string[]; diff: string }
+export interface ProgramDiff {
+  identical: boolean;
+  tags: { added: string[]; removed: string[]; changed: { name: string; changes: { field: string; before: unknown; after: unknown }[] }[] };
+  routines: RoutineDiff[];
+  aois: { name: string; status: "added" | "removed" | "changed"; parameters_changed?: boolean; locals_changed?: boolean; routines?: RoutineDiff[] }[];
+}
+export interface IoImport { tags: Tag[]; skipped: number; warnings: string[] }

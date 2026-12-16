@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, Loader2, NotebookPen, ScanSearch, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
+import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, History, Loader2, NotebookPen, ScanSearch, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
 import { api } from "../api";
 import type { Content, Issue, Program, Vendor } from "../types";
 import { VENDOR_LONG, VERSION_HINTS } from "../types";
@@ -10,9 +10,10 @@ import TagsTab from "./TagsTab";
 import AoiTab from "./AoiTab";
 import AnalysisTab from "./AnalysisTab";
 import NotesTab from "./NotesTab";
+import VersionsTab from "./VersionsTab";
 import ExportModal from "./ExportModal";
 
-type TabId = "assistant" | "logic" | "aoi" | "tags" | "checks" | "analysis" | "notes";
+type TabId = "assistant" | "logic" | "aoi" | "tags" | "checks" | "analysis" | "versions" | "notes";
 type Save = "saved" | "dirty" | "saving" | "error";
 
 const program_vendor_label = (v: Vendor) => (v === "rockwell" ? "AOI" : "Blocs (FB)");
@@ -26,6 +27,8 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
   const [exporting, setExporting] = useState(false);
   const [preset, setPreset] = useState<{ scope: "routine" | "aoi"; target: string; n: number } | null>(null);
   const askAi = (scope: "routine" | "aoi", target = "") => { setPreset({ scope, target, n: Date.now() }); setTab("assistant"); };
+  // instantané automatique de l'état de l'éditeur avant une opération risquée (IA, renommage global)
+  const snapshot = (label: string) => api.post(`/api/programs/${initial.id}/versions`, { label, auto: true, content: latest.current.content }).catch(() => {});
   const [undo, setUndo] = useState<Content | null>(null);
   const pending = useRef<Record<string, unknown>>({});
   const timer = useRef<number>();
@@ -69,6 +72,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
 
   const errors = issues.filter((i) => i.level === "error").length;
   const warnings = issues.filter((i) => i.level === "warning").length;
+  useEffect(() => { if (tab === "versions") void flush(); }, [tab, flush]);   // la comparaison se fait sur l'état enregistré
   const setContent = (content: Content) => patch({ content });
 
   const tabs: { id: TabId; label: string; icon: typeof Sparkles; badge?: React.ReactNode }[] = [
@@ -78,6 +82,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
     { id: "tags", label: "Tags", icon: TagsIcon, badge: p.content.tags.length || undefined },
     { id: "checks", label: "Validation", icon: ShieldCheck, badge: errors ? <span className="rounded-full bg-err/20 px-1.5 text-[11px] font-semibold text-err">{errors}</span> : warnings ? <span className="rounded-full bg-warn/20 px-1.5 text-[11px] font-semibold text-warn">{warnings}</span> : undefined },
     { id: "analysis", label: "Analyse", icon: ScanSearch },
+    { id: "versions", label: "Versions", icon: History },
     { id: "notes", label: "Cahier des charges", icon: NotebookPen },
   ];
 
@@ -126,12 +131,13 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
       )}
 
       <div className="min-h-0 flex-1 overflow-auto bg-bg">
-        {tab === "assistant" && <AssistantTab program={p} onPatch={patch} onApply={(c) => { setUndo(p.content); setContent(c); setTab("logic"); }} onOpenSettings={onOpenSettings} preset={preset} />}
+        {tab === "assistant" && <AssistantTab program={p} onPatch={patch} onApply={(c) => { void snapshot("Avant proposition de l'IA"); setUndo(p.content); setContent(c); setTab("logic"); }} onOpenSettings={onOpenSettings} preset={preset} />}
         {tab === "logic" && <LogicTab program={p} onChange={setContent} onAsk={(t) => askAi("routine", t)} />}
         {tab === "aoi" && <AoiTab program={p} onChange={setContent} onAsk={(t) => askAi("aoi", t)} />}
-        {tab === "tags" && <TagsTab program={p} onChange={setContent} />}
+        {tab === "tags" && <TagsTab program={p} onChange={setContent} onSnapshot={snapshot} />}
         {tab === "checks" && <Checks issues={issues} />}
         {tab === "notes" && <NotesTab program={p} onPatch={patch} onChange={setContent} />}
+        {tab === "versions" && <VersionsTab program={p} onRestored={(c) => { setP((cur) => ({ ...cur, content: c })); latest.current = { ...latest.current, content: c }; }} />}
         {tab === "analysis" && <AnalysisTab program={p} />}
       </div>
       {exporting && <ExportModal program={p} onClose={() => setExporting(false)} />}

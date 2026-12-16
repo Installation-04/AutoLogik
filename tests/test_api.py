@@ -84,3 +84,57 @@ def test_target_version_drives_export(client):
     client.patch(f"/api/programs/{p['id']}", json={"vendor": "siemens", "plc_version": "V18", "plc_model": "S7-1500"})
     assert client.get(f"/api/programs/{p['id']}/export/scl").text.startswith("// Cible déclarée : S7-1500 · V18")
     assert "<!-- Cible déclarée : S7-1500 · V18 -->" in client.get(f"/api/programs/{p['id']}/export/plcopen").text
+
+
+def test_versions_diff_restore_and_backup(client):
+    c1 = {"tags": [{"name": "A"}, {"name": "B"}], "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(A)OTE(B);"}]}
+    p = client.post("/api/programs", json={"name": "H", "vendor": "rockwell", "content": c1}).json()
+    v = client.post(f"/api/programs/{p['id']}/versions", json={"label": "v1"}).json()
+    assert v["tags"] == 2 and not v["auto"]
+    c2 = {"tags": [{"name": "A", "description": "start"}, {"name": "C"}],
+          "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(A)OTE(C);"}, {"name": "Aux", "language": "ST", "code": "C := A;"}]}
+    client.patch(f"/api/programs/{p['id']}", json={"content": c2})
+    d = client.get(f"/api/versions/{v['id']}/diff").json()   # v1 -> actuel
+    assert d["tags"]["added"] == ["C"] and d["tags"]["removed"] == ["B"] and d["tags"]["changed"][0]["name"] == "A"
+    assert {(r["name"], r["status"]) for r in d["routines"]} == {("Main", "changed"), ("Aux", "added")}
+    assert "-XIC(A)OTE(B);" not in d["routines"][0]["diff"] or "+XIC(A)OTE(C);" in d["routines"][0]["diff"]
+    assert client.post(f"/api/programs/{p['id']}/versions", json={"label": "v1", "content": c1}).json()["tags"] == 2
+    r = client.post(f"/api/versions/{v['id']}/restore").json()
+    assert [t["name"] for t in r["content"]["tags"]] == ["A", "B"]
+    vs = client.get(f"/api/programs/{p['id']}/versions").json()
+    assert any(x["auto"] and x["label"] == "Avant restauration" for x in vs)
+    assert client.get(f"/api/versions/{v['id']}/diff").json()["identical"]
+    # sauvegarde / restauration conserve l'historique
+    b = client.post("/api/backups").json()
+    client.delete(f"/api/versions/{v['id']}")
+    n = len(client.get(f"/api/programs/{p['id']}/versions").json())
+    assert client.post(f"/api/backups/{b['name']}/restore").status_code == 200
+    assert len(client.get(f"/api/programs/{p['id']}/versions").json()) == n + 1
+    client.delete(f"/api/programs/{p['id']}")
+    assert client.get(f"/api/programs/{p['id']}/versions").status_code == 404
+
+
+def test_io_list_import_rename_and_doc(client):
+    csv = "Nom;Adresse;Type;Description;E/S\nPB Start;%I0.0;;Bouton marche;DI\nMotor Run;%Q0.0;BOOL;Contacteur;DO\nPT_101;%IW64;;Pression;AI\nPB Start;%I0.1;;doublon;DI\n"
+    r = client.post("/api/tags/import", files={"file": ("io.csv", csv.encode())}).json()
+    by = {t["name"]: t for t in r["tags"]}
+    assert list(by) == ["PB_Start", "Motor_Run", "PT_101"] and r["skipped"] == 1
+    assert by["PB_Start"]["direction"] == "input" and by["PB_Start"]["data_type"] == "BOOL" and by["Motor_Run"]["direction"] == "output"
+    assert by["PT_101"]["data_type"] == "INT" and any("corrigé" in w for w in r["warnings"])
+    assert client.post("/api/tags/import", files={"file": ("x.csv", b"a;b\n1;2\n")}).status_code == 422
+
+    content = {"tags": [{"name": "Start"}, {"name": "Motor"}, {"name": "T1", "data_type": "TIMER"}],
+               "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(Start)TON(T1,3000,0);\nXIC(T1.DN)OTE(Motor);"},
+                            {"name": "S", "language": "ST", "code": "Motor := Start AND NOT Other; // Start ok\nInst(Start := Start);"}]}
+    r = client.post("/api/refactor/rename-tag", json={"content": content, "old": "Start", "new": "PB_Start"}).json()
+    codes = [x["code"] for x in r["content"]["routines"]]
+    assert r["occurrences"] == 4 and "XIC(PB_Start)" in codes[0] and "Inst(Start := PB_Start)" in codes[1] and r["content"]["tags"][0]["name"] == "PB_Start"
+    assert client.post("/api/refactor/rename-tag", json={"content": content, "old": "Start", "new": "Motor"}).status_code == 422
+    assert client.post("/api/refactor/rename-tag", json={"content": content, "old": "Start", "new": "1bad"}).status_code == 422
+    r = client.post("/api/refactor/rename-tag", json={"content": content, "old": "T1", "new": "Delay"}).json()
+    assert "XIC(Delay.DN)" in r["content"]["routines"][0]["code"]
+
+    p = client.post("/api/programs", json={"name": "Doc <1>", "vendor": "rockwell", "description": "d", "spec": "<script>x</script>", "content": content}).json()
+    html = client.get(f"/api/programs/{p['id']}/export/doc")
+    assert html.status_code == 200 and "<script>x</script>" not in html.text and "&lt;script&gt;" in html.text and "Références croisées" in html.text
+    assert "Doc &lt;1&gt;" in html.text

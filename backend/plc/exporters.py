@@ -56,6 +56,12 @@ def _xml_target(xml: str, o: dict) -> str:
     return f"{head}\n<!-- Cible déclarée : {t} -->\n{rest}"
 
 
+def _doc(n: str, c: ProgramContent, **o) -> str:
+    from backend.plc import report
+    return report.build_html(o.get("title") or n, o["vendor"], c, description=o.get("description", ""), spec=o.get("spec", ""),
+                             model=o.get("plc_model", ""), version=o.get("plc_version", ""))
+
+
 TARGETS: dict[str, Target] = {t.id: t for t in [
     Target("l5x", "Programme Studio 5000 (.L5X)", "Studio 5000 : clic droit sur Programs → Add → Import Program…", "L5X", "application/xml", ("rockwell",),
            lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"))),
@@ -69,6 +75,8 @@ TARGETS: dict[str, Target] = {t.id: t for t in [
            lambda n, c, **o: _xml_target(schneider.to_plcopen(n, c), o)),
     Target("csv", "Liste de tags (CSV générique)", "Excel / documentation / import vers d'autres outils", "csv", "text/csv", ("rockwell", "siemens", "schneider"),
            lambda n, c, **o: generic_csv(n, c)),
+    Target("doc", "Documentation (HTML imprimable)", "Ouvre le fichier dans un navigateur puis Imprimer → PDF : tags, logique, références croisées, contrôles", "html", "text/html",
+           ("rockwell", "siemens", "schneider"), _doc),
     Target("json", "Projet AutoLogik (.json)", "Partage / sauvegarde d'un seul programme", "json", "application/json", ("rockwell", "siemens", "schneider"),
            lambda n, c, **o: json.dumps({"name": n, "content": c.model_dump()}, indent=2, ensure_ascii=False)),
 ]}
