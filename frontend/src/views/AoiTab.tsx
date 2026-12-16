@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Box, Download, Plus, Trash2 } from "lucide-react";
+import { Box, Download, Plus, Sparkles, Trash2 } from "lucide-react";
 import { download } from "../api";
 import type { AOI, Content, Param, Program, Tag } from "../types";
 import { useConfirm, useToast } from "../components/ui";
@@ -8,7 +8,7 @@ import RoutinesEditor from "./RoutinesEditor";
 const NAMES = { rockwell: ["AOI", "Add-On Instruction"], siemens: ["bloc fonctionnel", "FB (FUNCTION_BLOCK)"], schneider: ["bloc fonctionnel", "FB (POU functionBlock)"] };
 const TYPES = ["BOOL", "SINT", "INT", "DINT", "REAL", "TIME", "STRING", "TIMER", "COUNTER", "TON", "TOF", "CTU", "CTD"];
 
-export default function AoiTab({ program, onChange }: { program: Program; onChange: (c: Content) => void }) {
+export default function AoiTab({ program, onChange, onAsk }: { program: Program; onChange: (c: Content) => void; onAsk: (target?: string) => void }) {
   const toast = useToast();
   const confirm = useConfirm();
   const aois = program.content.aois;
@@ -47,6 +47,7 @@ export default function AoiTab({ program, onChange }: { program: Program; onChan
     <div className="flex h-full min-h-0">
       <aside className="w-56 shrink-0 space-y-1 overflow-auto border-r border-line bg-panel p-3">
         <button className="btn btn-primary w-full" onClick={add}><Plus size={14} /> Nouveau {kind}</button>
+        <button className="btn w-full" onClick={() => onAsk("")}><Sparkles size={14} /> Générer par IA</button>
         {aois.map((x, i) => (
           <button key={i} onClick={() => setIdx(i)} className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[13px] ${i === idx ? "bg-brand/15" : "text-muted hover:bg-raised hover:text-ink"}`}>
             <Box size={14} className="shrink-0 text-brand" /><span className="truncate">{x.name}</span>
@@ -63,6 +64,7 @@ export default function AoiTab({ program, onChange }: { program: Program; onChan
               <div className="min-w-[200px] flex-1"><label className="label">Nom</label><input className="input font-mono" value={a.name} onChange={(e) => patch({ name: e.target.value })} /></div>
               <div className="w-24"><label className="label">Révision</label><input className="input font-mono" value={a.revision} onChange={(e) => patch({ revision: e.target.value })} /></div>
               <div className="min-w-[240px] flex-[2]"><label className="label">Description</label><input className="input" value={a.description} onChange={(e) => patch({ description: e.target.value })} /></div>
+              <button className="btn" onClick={() => onAsk(a.name)} title="L'IA réécrit cette instruction"><Sparkles size={14} /> Réécrire par IA</button>
               {program.vendor === "rockwell" && <button className="btn" onClick={exportAoi}><Download size={14} /> Exporter l'AOI (.L5X)</button>}
               <button className="icon-btn hover:!text-err" onClick={remove} aria-label="Supprimer"><Trash2 size={16} /></button>
             </div>

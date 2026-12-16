@@ -49,3 +49,22 @@ export const VERSION_HINTS: Record<Vendor, { version: string[]; model: string[];
   siemens: { versionLabel: "Version de TIA Portal", version: ["V15.1", "V16", "V17", "V18", "V19", "V20"], model: ["S7-1200", "S7-1500", "S7-1500 Software Controller"] },
   schneider: { versionLabel: "Version de Machine Expert", version: ["V1.2", "V2.0", "V2.1", "V2.2"], model: ["M221", "M241", "M251", "M258", "M262"] },
 };
+
+export interface Finding { level: "error" | "warning" | "info"; kind: string; where: string; message: string }
+export interface XrefRow { name: string; data_type: string; direction: string; address: string; description: string; reads: number; writes: number; read_in: string[]; write_in: string[] }
+export interface Analysis {
+  stats: { tags: number; routines: number; aois: number; languages: Record<string, number>; size: number; instructions: Record<string, number> };
+  findings: Finding[]; xref: XrefRow[]; review: string | null;
+}
+export interface QuoteAnalysis { summary: string; questions: string[]; tags: Tag[] }
+export interface ExtractedDoc { name: string; text: string; chars: number; truncated: boolean; pages: number | null }
+
+export interface Version { id: string; label: string; auto: boolean; created_at: string; tags: number; routines: number; aois: number }
+export interface RoutineDiff { name: string; status: "added" | "removed" | "changed"; language: string; fields?: string[]; diff: string }
+export interface ProgramDiff {
+  identical: boolean;
+  tags: { added: string[]; removed: string[]; changed: { name: string; changes: { field: string; before: unknown; after: unknown }[] }[] };
+  routines: RoutineDiff[];
+  aois: { name: string; status: "added" | "removed" | "changed"; parameters_changed?: boolean; locals_changed?: boolean; routines?: RoutineDiff[] }[];
+}
+export interface IoImport { tags: Tag[]; skipped: number; warnings: string[] }

@@ -109,7 +109,7 @@ def restore_from_db(db_file: Path) -> dict:
     try:
         dst.execute("PRAGMA foreign_keys=OFF")
         dst.execute("BEGIN")
-        for t in ("programs", "folders"):
+        for t in ("program_versions", "programs", "folders"):
             dst.execute(f"DELETE FROM {t}")
         for t in TABLES:
             cols = [r[1] for r in dst.execute(f"PRAGMA table_info({t})")]
@@ -117,6 +117,12 @@ def restore_from_db(db_file: Path) -> dict:
             use = [c for c in cols if c in have]
             rows = src.execute(f"SELECT {','.join(use)} FROM {t}").fetchall()
             dst.executemany(f"INSERT INTO {t} ({','.join(use)}) VALUES ({','.join('?' * len(use))})", rows)
+        if src.execute("SELECT 1 FROM sqlite_master WHERE name='program_versions'").fetchone():   # absent des sauvegardes d'avant l'historique
+            cols = [r[1] for r in dst.execute("PRAGMA table_info(program_versions)")]
+            have = {r[1] for r in src.execute("PRAGMA table_info(program_versions)")}
+            use = [c for c in cols if c in have]
+            rows = src.execute(f"SELECT {','.join(use)} FROM program_versions").fetchall()
+            dst.executemany(f"INSERT INTO program_versions ({','.join(use)}) VALUES ({','.join('?' * len(use))})", rows)
         dst.commit()
         counts = {t: dst.execute(f"SELECT COUNT(*) FROM {t}").fetchone()[0] for t in TABLES}
     except Exception:

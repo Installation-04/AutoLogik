@@ -13,8 +13,8 @@ const SUGGESTIONS: Record<string, string[]> = {
 type Scope = "program" | "routine" | "aoi";
 const SCOPES: { id: Scope; label: string }[] = [{ id: "program", label: "Programme complet" }, { id: "routine", label: "Routine" }, { id: "aoi", label: "AOI" }];
 
-export default function AssistantTab({ program, onPatch, onApply, onOpenSettings }: {
-  program: Program; onPatch: (c: Partial<Program>) => void; onApply: (c: Content) => void; onOpenSettings: () => void;
+export default function AssistantTab({ program, onPatch, onApply, onOpenSettings, preset }: {
+  program: Program; onPatch: (c: Partial<Program>) => void; onApply: (c: Content) => void; onOpenSettings: () => void; preset?: { scope: "routine" | "aoi"; target: string; n: number } | null;
 }) {
   const toast = useToast();
   const [input, setInput] = useState("");
@@ -23,6 +23,7 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [scope, setScope] = useState<Scope>("program");
   const [target, setTarget] = useState("");
+  useEffect(() => { if (preset) { setScope(preset.scope); setTarget(preset.target); } }, [preset]);
   const end = useRef<HTMLDivElement>(null);
   const chat = program.chat;
 

@@ -31,6 +31,7 @@ def fake(monkeypatch, replies):
         return replies[min(len(calls) - 1, len(replies) - 1)]
 
     monkeypatch.setattr(generate, "chat", _chat)
+    monkeypatch.setattr("backend.ai.review.chat", _chat)
     return calls
 
 
@@ -145,3 +146,50 @@ def test_scope_aoi_adds_aoi_and_instance(monkeypatch):
     cur = ProgramContent.model_validate({"tags": [{"name": "X"}], "routines": [{"name": "Main", "language": "ST", "code": "X := TRUE;"}]})
     r = generate.run(AIConfig(model="m"), "rockwell", cur, [], "fais une AOI pompe", scope="aoi")
     assert [a["name"] for a in r["program"]["aois"]] == ["Pump"] and len(r["program"]["routines"]) == 1
+
+
+def _docx_bytes(paragraphs):
+    import io
+    import zipfile
+    body = "".join(f"<w:p><w:r><w:t>{t}</w:t></w:r></w:p>" for t in paragraphs)
+    xml = f'<?xml version="1.0"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>{body}</w:body></w:document>'
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as z:
+        z.writestr("word/document.xml", xml)
+    return buf.getvalue()
+
+
+def test_static_analysis_findings(client):
+    content = {"tags": [{"name": "Start"}, {"name": "Motor"}, {"name": "Orphan"}, {"name": "Latch"}],
+               "routines": [{"name": "Main", "language": "RLL", "is_main": True, "code": "XIC(Start)OTE(Motor);\nXIC(Start)OTL(Latch);"},
+                            {"name": "Other", "language": "ST", "code": "Motor := TRUE;"},
+                            {"name": "Unused", "language": "RLL", "code": "XIC(Start)OTE(Ghost);"}]}
+    p = client.post("/api/programs", json={"name": "A", "vendor": "rockwell", "content": content}).json()
+    r = client.post(f"/api/programs/{p['id']}/analyze", json={}).json()
+    kinds = {(f["kind"], f["where"]) for f in r["findings"]}
+    assert ("unused", "Tag Orphan") in kinds and ("multi_writer", "Tag Motor") in kinds
+    assert ("latch_never_reset", "Tag Latch") in kinds and ("routine_not_called", "Routine Unused") in kinds
+    assert any(f["kind"] == "undeclared" and "Ghost" in f["message"] for f in r["findings"])
+    assert r["stats"]["routines"] == 3 and r["review"] is None
+    row = next(x for x in r["xref"] if x["name"] == "Motor")
+    assert row["writes"] == 2 and row["reads"] == 0
+
+
+def test_ai_review_and_quote(client, monkeypatch):
+    p = client.post("/api/programs", json={"name": "A", "vendor": "siemens", "plc_version": "V18",
+                                           "content": {"tags": [{"name": "A"}], "routines": [{"name": "Main", "language": "ST", "code": "A := TRUE;"}]}}).json()
+    calls = fake(monkeypatch, ["## Résumé\nOK", json.dumps({"summary": "Pompe", "questions": ["Quel moteur ?"],
+                                                       "tags": [{"name": "Pump1_Run", "data_type": "BOOL", "direction": "output"}, {"name": "bad name"}]})])
+    r = client.post(f"/api/programs/{p['id']}/analyze", json={"ai": True, "focus": "safety"}).json()
+    assert r["review"].startswith("## Résumé") and "safety" in calls[0][-1]["content"].lower() and "V18" in calls[0][-1]["content"]
+    q = client.post(f"/api/programs/{p['id']}/quote/analyze", json={"text": "Pompe de 5 HP avec arrêt d'urgence"}).json()
+    assert [t["name"] for t in q["tags"]] == ["Pump1_Run"] and q["questions"] == ["Quel moteur ?"]
+    assert client.post(f"/api/programs/{p['id']}/quote/analyze", json={"text": "  "}).status_code == 502
+
+
+def test_document_extract(client):
+    r = client.post("/api/documents/extract", files={"file": ("devis.docx", _docx_bytes(["Devis 123", "Convoyeur 2 moteurs"]))})
+    assert r.status_code == 200 and "Convoyeur 2 moteurs" in r.json()["text"]
+    assert client.post("/api/documents/extract", files={"file": ("a.txt", "héhé".encode("cp1252"))}).json()["text"] == "héhé"
+    assert client.post("/api/documents/extract", files={"file": ("a.exe", b"MZ")}).status_code == 422
+    assert client.post("/api/documents/extract", files={"file": ("a.pdf", b"not a pdf")}).status_code == 422

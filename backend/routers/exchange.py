@@ -43,11 +43,11 @@ def export(pid: str, target: str, revision: str | None = None, controller: str |
         raise HTTPException(400, "Cible d'export non disponible pour ce fabricant.")
     content = ProgramContent.model_validate(json.loads(p.content))
     s = load(db)
-    if any(i.level == "error" for i in validate(p.vendor, content)):
+    if target != "doc" and any(i.level == "error" for i in validate(p.vendor, content)):   # la documentation reste exportable avec des erreurs
         raise HTTPException(422, "Le programme contient des erreurs : corrige-les avant d'exporter (onglet Validation).")
     try:
         body = t.build(_safe(p.name), content, revision=revision or (_rockwell_rev(p.plc_version) if p.vendor == "rockwell" and p.plc_version.strip() else s["rockwell_revision"]),
-                       plc_model=p.plc_model, plc_version=p.plc_version, controller=controller or s["controller_name"], aoi=aoi)
+                       plc_model=p.plc_model, plc_version=p.plc_version, vendor=p.vendor, description=p.description, spec=p.spec, title=p.name, controller=controller or s["controller_name"], aoi=aoi)
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     filename = f"{_safe(p.name)}.{t.ext}"

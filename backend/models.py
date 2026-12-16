@@ -47,3 +47,15 @@ class Setting(Base):
 
     key: Mapped[str] = mapped_column(String(64), primary_key=True)
     value: Mapped[str] = mapped_column(Text, default="")
+
+
+class ProgramVersion(Base):
+    """Instantané nommé d'un programme (historique local, inclus dans les sauvegardes)."""
+    __tablename__ = "program_versions"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    program_id: Mapped[str] = mapped_column(String, ForeignKey("programs.id", ondelete="CASCADE"), index=True)
+    label: Mapped[str] = mapped_column(String(120), default="")
+    auto: Mapped[bool] = mapped_column(default=False)          # créé automatiquement (avant IA, avant restauration…)
+    content: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
