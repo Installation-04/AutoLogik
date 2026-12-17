@@ -20,6 +20,7 @@ from backend import backup, config
 REPO = "Installation-04/AutoLogik"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 ASSET_PREFIX = f"https://github.com/{REPO}/releases/download/"
+LINK_BASE = f"https://github.com/{REPO}"
 EXE_NAME = "AutoLogik.exe"
 MAX_EXE_BYTES = 300 * 1024 * 1024
 TTL = 600  # secondes : évite de solliciter GitHub à chaque ouverture
@@ -30,6 +31,10 @@ _lock = threading.Lock()
 
 class UpdateError(Exception):
     pass
+
+
+def link_allowed(url: str) -> bool:
+    return url == LINK_BASE or url.startswith(LINK_BASE + "/")
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:

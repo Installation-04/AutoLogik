@@ -13,14 +13,14 @@ export function Modal({ title, onClose, children, width = "max-w-xl", footer }: 
     return () => window.removeEventListener("keydown", h);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4" onMouseDown={onClose}>
       <div className={`fade-in card flex max-h-[90vh] w-full flex-col shadow-2xl ${width}`} onMouseDown={(e) => e.stopPropagation()} role="dialog" aria-modal>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-[15px] font-semibold">{title}</h2>
+          <h2 className="text-[16px] font-semibold">{title}</h2>
           <button className="icon-btn" onClick={onClose} aria-label="Fermer"><X size={16} /></button>
         </div>
         <div className="overflow-auto p-5">{children}</div>
-        {footer && <div className="flex justify-end gap-2 border-t border-line px-5 py-3">{footer}</div>}
+        {footer && <div className="flex justify-end gap-2 rounded-b-xl border-t border-line bg-bg px-5 py-3.5">{footer}</div>}
       </div>
     </div>
   );

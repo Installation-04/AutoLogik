@@ -52,3 +52,8 @@ export async function download(url: string, fallbackName: string): Promise<strin
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   return name;
 }
+
+/** Ouvre un lien dans le navigateur par défaut (la fenêtre de bureau n'ouvre pas les liens externes elle-même). */
+export function openExternal(url: string) {
+  void req("POST", "/api/update/open", { url }).catch(() => { window.open(url, "_blank", "noopener"); });
+}

@@ -30,7 +30,15 @@ AutoLogik is a desktop tool for controls technicians. An AI model (a hosted API 
 
 ## Install AutoLogik
 
-**Windows:** download `AutoLogik.exe` from the [latest release](https://github.com/Installation-04/AutoLogik/releases/latest) and double-click it. It uses WebView2, included with current Windows 10 and 11. A new release is published automatically for each change merged to `main`.
+**Windows** — pick one from the [latest release](https://github.com/Installation-04/AutoLogik/releases/latest):
+
+| File | For | Notes |
+|---|---|---|
+| `AutoLogik-Setup-x.y.z.exe` | Installer | Start-menu shortcut and uninstaller. Installs for your user without admin rights by default (or for all users if you choose). Your programs and settings are kept when you uninstall. |
+| `AutoLogik-Portable-x.y.z.zip` | Portable | Unzip anywhere (USB stick included) and double-click `AutoLogik.exe`. Data is stored in a `data` folder next to the exe (thanks to `portable.txt`). |
+| `AutoLogik.exe` | Bare exe | What the in-app updater downloads. Without `portable.txt` it stores data in `%APPDATA%\AutoLogik`. |
+
+All files have a `.sha256` next to them. The app uses WebView2 (included with current Windows 10 and 11) and looks like a regular Windows 11 program: menu bar, command bar, status bar, light/dark theme following the system. The files are not code-signed, so SmartScreen may warn on first launch. A new release is published automatically for each change merged to `main`.
 
 **Updates:** at startup, AutoLogik checks the public GitHub releases page (nothing of yours is sent; switch it off in Settings → About) and shows a banner when a newer version exists. In the Windows exe, *Update* downloads the new `AutoLogik.exe`, verifies its SHA-256 against the release's `.sha256` file, backs up your data, then restarts on the new version (the old exe is kept as `AutoLogik.exe.bak`). Elsewhere, it links to the release page.
 

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronRight, Copy, FilePlus2, Folder as FolderIcon, FolderOpen, FolderPlus, MoreHorizontal, Pencil, Search, Settings, Sun, Moon, Trash2, Upload } from "lucide-react";
+import { ChevronRight, Copy, FilePlus2, Folder as FolderIcon, FolderOpen, FolderPlus, MoreHorizontal, Pencil, Search, Trash2, Upload } from "lucide-react";
+import { ACTIONS } from "./status";
 import { api } from "../api";
 import type { Folder, ProgramMeta } from "../types";
 import { VendorDot, useConfirm, useToast } from "./ui";
@@ -11,15 +12,15 @@ export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden>
       <rect width="32" height="32" rx="8" fill="rgb(var(--c-brand))" />
-      <path d="M6 11h6M20 11h6M12 7v8M20 7v8M6 21h4M22 21h4M10 17v8M22 17v8" stroke="#0b0f14" strokeWidth="2.4" strokeLinecap="round" fill="none" />
+      <path d="M6 11h6M20 11h6M12 7v8M20 7v8M6 21h4M22 21h4M10 17v8M22 17v8" stroke="#ffffff" strokeWidth="2.4" strokeLinecap="round" fill="none" />
     </svg>
   );
 }
 
 export default function Sidebar(props: {
-  folders: Folder[]; programs: ProgramMeta[]; selectedId: string | null; light: boolean;
+  folders: Folder[]; programs: ProgramMeta[]; selectedId: string | null;
   onSelect: (id: string) => void; onReload: () => void; onNewProgram: (folderId: string | null) => void;
-  onImport: (folderId: string | null) => void; onSettings: () => void; onToggleTheme: () => void; onDeleted: (programIds: string[]) => void;
+  onImport: (folderId: string | null) => void; onDeleted: (programIds: string[]) => void;
 }) {
   const { folders, programs, selectedId } = props;
   const confirm = useConfirm();
@@ -32,6 +33,8 @@ export default function Sidebar(props: {
   const drag = useRef<Drag | null>(null);
 
   useEffect(() => { localStorage.setItem("al.expanded", JSON.stringify([...expanded])); }, [expanded]);
+  const newFolderRef = useRef<(p: string | null) => void>(() => undefined);
+  useEffect(() => { const h = () => newFolderRef.current(null); window.addEventListener(ACTIONS.newFolder, h); return () => window.removeEventListener(ACTIONS.newFolder, h); }, []);
   useEffect(() => {
     const close = () => setMenu(null);
     window.addEventListener("click", close);
@@ -50,6 +53,7 @@ export default function Sidebar(props: {
       setRenaming(f.id);
     } catch (e) { fail(e); }
   }
+  newFolderRef.current = (p) => void newFolder(p);
   async function rename(t: Drag, name: string) {
     setRenaming(null);
     name = name.trim();
@@ -114,7 +118,7 @@ export default function Sidebar(props: {
                 onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setDragOver(f.id); }} onDragLeave={() => setDragOver(null)}
                 onDrop={(e) => { e.preventDefault(); e.stopPropagation(); drop(f.id); }}
                 onClick={() => toggle(f.id)} onDoubleClick={() => setRenaming(f.id)} onContextMenu={(e) => rowMenu(e, { kind: "folder", id: f.id })}
-                className={`group flex cursor-pointer items-center gap-1.5 rounded-md py-1 pr-1 text-[13px] hover:bg-raised ${dragOver === f.id ? "bg-brand/15 ring-1 ring-brand/50" : ""}`}
+                className={`group flex cursor-pointer items-center gap-1.5 rounded-lg py-1 pr-1 text-[13px] hover:bg-raised ${dragOver === f.id ? "bg-brand/15 ring-1 ring-brand/50" : ""}`}
                 style={{ paddingLeft: 6 + depth * 14 }}>
                 <ChevronRight size={14} className={`shrink-0 text-muted transition-transform ${open ? "rotate-90" : ""}`} />
                 {open ? <FolderOpen size={15} className="shrink-0 text-brand" /> : <FolderIcon size={15} className="shrink-0 text-brand" />}
@@ -128,7 +132,7 @@ export default function Sidebar(props: {
         {ps.map((p) => (
           <div key={p.id} draggable onDragStart={(e) => { drag.current = { kind: "program", id: p.id }; e.dataTransfer.effectAllowed = "move"; }}
             onClick={() => props.onSelect(p.id)} onDoubleClick={() => setRenaming(p.id)} onContextMenu={(e) => rowMenu(e, { kind: "program", id: p.id })}
-            className={`group flex cursor-pointer items-center gap-2 rounded-md py-1 pr-1 text-[13px] ${selectedId === p.id ? "bg-brand/15 text-ink" : "text-ink/90 hover:bg-raised"}`}
+            className={`group flex cursor-pointer items-center gap-2 rounded-lg py-1 pr-1 text-[13px] ${selectedId === p.id ? "bg-raised text-ink shadow-[inset_3px_0_0_rgb(var(--c-brand))]" : "text-ink/90 hover:bg-raised/70"}`}
             style={{ paddingLeft: 24 + depth * 14 }}>
             <VendorDot vendor={p.vendor} />
             <NameCell t={{ kind: "program", id: p.id }} name={p.name} />
@@ -154,19 +158,11 @@ export default function Sidebar(props: {
 
   return (
     <aside className="flex h-full w-[290px] shrink-0 flex-col border-r border-line bg-panel">
-      <div className="flex items-center gap-2.5 px-4 pb-3 pt-4">
-        <Logo />
-        <div className="leading-tight"><div className="text-[15px] font-bold tracking-tight">AutoLogik</div><div className="text-[11px] text-muted">Programmation PLC assistée par IA</div></div>
-      </div>
-      <div className="space-y-2 px-3 pb-2">
+      <div className="chrome px-4 pb-1.5 pt-3 text-[12px] font-semibold text-muted">Projets</div>
+      <div className="px-3 pb-2">
         <div className="relative">
           <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted" />
           <input className="input !pl-8" placeholder="Rechercher un programme…" value={query} onChange={(e) => setQuery(e.target.value)} />
-        </div>
-        <div className="flex gap-1.5">
-          <button className="btn btn-primary flex-1" onClick={() => props.onNewProgram(null)}><FilePlus2 size={14} /> Programme</button>
-          <button className="btn" onClick={() => newFolder(null)} title="Nouveau dossier"><FolderPlus size={14} /></button>
-          <button className="btn" onClick={() => props.onImport(null)} title="Importer un fichier L5X"><Upload size={14} /></button>
         </div>
       </div>
 
@@ -182,11 +178,6 @@ export default function Sidebar(props: {
         ) : folders.length + programs.length === 0 ? (
           <p className="px-4 py-8 text-center text-xs leading-relaxed text-muted">Aucun programme.<br />Crée un dossier et un programme pour commencer.</p>
         ) : renderLevel(null, 0)}
-      </div>
-
-      <div className="flex items-center justify-between border-t border-line px-3 py-2.5">
-        <button className="btn-ghost btn !px-2" onClick={props.onSettings}><Settings size={15} /> Paramètres</button>
-        <button className="icon-btn" onClick={props.onToggleTheme} aria-label="Changer de thème">{props.light ? <Moon size={16} /> : <Sun size={16} />}</button>
       </div>
 
       {menu && (

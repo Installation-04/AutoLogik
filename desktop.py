@@ -14,6 +14,16 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
+class Bridge:
+    """Exposé à l'interface : met le nom du programme ouvert dans la barre de titre de la fenêtre Windows."""
+
+    window = None
+
+    def set_title(self, title: str) -> None:
+        if self.window is not None:
+            self.window.set_title(str(title)[:200])
+
+
 def main() -> None:
     import uvicorn
 
@@ -32,7 +42,8 @@ def main() -> None:
     try:
         import webview
 
-        webview.create_window("AutoLogik", url, width=1440, height=900, min_size=(1000, 640))
+        bridge = Bridge()
+        bridge.window = webview.create_window("AutoLogik", url, width=1440, height=900, min_size=(1000, 640), js_api=bridge)
         webview.start()
     except Exception:  # pywebview/WebView2 absent : repli sur le navigateur
         webbrowser.open(url)
