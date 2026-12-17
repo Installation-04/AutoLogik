@@ -1,4 +1,8 @@
+import { useState } from "react";
+import { ArrowDown, ArrowUp, Check, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { LadderNode, LadderRung } from "../types";
+
+export interface RungEdit { comment: string; text: string }
 
 const PARAMS: Record<string, string[]> = {
   TON: ["Timer", "Preset", "Accum"], TOF: ["Timer", "Preset", "Accum"], RTO: ["Timer", "Preset", "Accum"],
@@ -121,7 +125,22 @@ function hasInfo(n: LadderNode): boolean {
   return n.type === "inst" ? !!n.info : n.type === "seq" ? n.items.some(hasInfo) : n.paths.some(hasInfo);
 }
 
-export default function Ladder({ rungs }: { rungs: LadderRung[] }) {
+export default function Ladder({ rungs, onEdit }: { rungs: LadderRung[]; onEdit?: (r: RungEdit[]) => void }) {
+  const [editing, setEditing] = useState<number | null>(null);
+  const [draft, setDraft] = useState<RungEdit>({ comment: "", text: "" });
+  const plain: RungEdit[] = rungs.map((r) => ({ comment: r.comment, text: r.text }));
+  const commit = (next: RungEdit[]) => onEdit?.(next);
+  const move = (i: number, d: number) => { const n = [...plain]; [n[i], n[i + d]] = [n[i + d], n[i]]; commit(n); };
+  const startEdit = (i: number) => { setDraft(plain[i] ?? { comment: "", text: "" }); setEditing(i); };
+  const save = () => {
+    if (editing === null) return;
+    const t = draft.text.trim();
+    const d = { comment: draft.comment.trim(), text: t && !t.endsWith(";") ? t + ";" : t };
+    const n = [...plain];
+    if (editing >= n.length) n.push(d); else n[editing] = d;
+    commit(n.filter((x) => x.text));
+    setEditing(null);
+  };
   const laid = rungs.map((r) => (r.tree ? layout(r.tree) : null));
   const maxW = Math.max(300, ...laid.map((b) => (b ? b.w : 0))) + 24;
   return (
@@ -140,7 +159,16 @@ export default function Ladder({ rungs }: { rungs: LadderRung[] }) {
             <div className="flex items-baseline gap-3 border-b border-line px-4 py-2">
               <span className="rounded bg-brand/15 px-1.5 py-0.5 font-mono text-xs font-bold text-brand">{r.number}</span>
               <span className="truncate text-[13px] text-muted">{r.comment || "—"}</span>
+              {onEdit && editing !== i && (
+                <span className="ml-auto flex shrink-0 gap-0.5">
+                  <button className="icon-btn !p-1" disabled={i === 0} onClick={() => move(i, -1)} title="Monter l'échelon" aria-label="Monter l'échelon"><ArrowUp size={13} /></button>
+                  <button className="icon-btn !p-1" disabled={i === rungs.length - 1} onClick={() => move(i, 1)} title="Descendre l'échelon" aria-label="Descendre l'échelon"><ArrowDown size={13} /></button>
+                  <button className="icon-btn !p-1" onClick={() => startEdit(i)} title="Modifier l'échelon" aria-label="Modifier l'échelon"><Pencil size={13} /></button>
+                  <button className="icon-btn !p-1 hover:!text-err" onClick={() => commit(plain.filter((_, k) => k !== i))} title="Supprimer l'échelon" aria-label="Supprimer l'échelon"><Trash2 size={13} /></button>
+                </span>
+              )}
             </div>
+            {onEdit && editing === i && <RungForm draft={draft} setDraft={setDraft} onSave={save} onCancel={() => setEditing(null)} />}
             {r.error || !b ? (
               <p className="px-4 py-3 font-mono text-[12px] text-err">⚠ {r.error ?? "Échelon illisible"}<br /><span className="text-muted">{r.text}</span></p>
             ) : (
@@ -155,6 +183,24 @@ export default function Ladder({ rungs }: { rungs: LadderRung[] }) {
           </div>
         );
       })}
+      {onEdit && (editing === rungs.length
+        ? <div className="card"><RungForm draft={draft} setDraft={setDraft} onSave={save} onCancel={() => setEditing(null)} /></div>
+        : <button className="btn w-full justify-center" onClick={() => startEdit(rungs.length)}><Plus size={14} /> Ajouter un échelon</button>)}
+    </div>
+  );
+}
+
+function RungForm({ draft, setDraft, onSave, onCancel }: { draft: RungEdit; setDraft: (d: RungEdit) => void; onSave: () => void; onCancel: () => void }) {
+  return (
+    <div className="space-y-2 border-b border-line p-3">
+      <input className="input !py-1 text-[12.5px]" placeholder="Commentaire (facultatif)" value={draft.comment} onChange={(e) => setDraft({ ...draft, comment: e.target.value })} />
+      <textarea className="input min-h-[64px] font-mono text-[12.5px]" autoFocus spellCheck={false} placeholder="[XIC(Start),XIC(Run)]XIO(Stop)OTE(Run);" value={draft.text} onChange={(e) => setDraft({ ...draft, text: e.target.value })}
+        onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onSave(); } if (e.key === "Escape") onCancel(); }} />
+      <div className="flex flex-wrap items-center gap-2">
+        <button className="btn btn-primary !py-1" onClick={onSave}><Check size={13} /> Enregistrer</button>
+        <button className="btn !py-1" onClick={onCancel}><X size={13} /> Annuler</button>
+        <span className="text-[11px] text-muted">Ctrl+Entrée pour enregistrer.</span>
+      </div>
     </div>
   );
 }

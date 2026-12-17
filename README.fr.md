@@ -61,6 +61,10 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 |---|---|
 | ![](docs/screenshots/12-versions.png) | ![](docs/screenshots/13-io-import.png) |
 
+Pas satisfait de ce que l'IA a produit ? Tout reste modifiable à la main : éditeur de code, tags, paramètres d'AOI et, dans l'aperçu ladder, chaque échelon peut être déplacé, modifié (avec son commentaire), supprimé ou ajouté via les boutons de son en-tête.
+
+![](docs/screenshots/16-manual-edit.png)
+
 Simulateur de ladder :
 
 ![](docs/screenshots/14-simulator.png)
