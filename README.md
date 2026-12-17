@@ -64,7 +64,7 @@ Then open **Settings → AI**, paste an API key (OpenAI, Anthropic, Gemini, Open
 | Write logic | **Ladder**, **FBD** and **ST** editors with syntax colouring and a **live graphical preview**. |
 | Reuse logic | Build your own **AOIs / function blocks** (parameters, locals, logic in ladder, FBD or ST), call them from routines, export one alone as `.L5X`. |
 | Manage tags | Editable tag list, **import an I/O list** from CSV or Excel, **rename a tag everywhere** (list and code), CSV export. |
-| Stay safe | Static validation (names, duplicates, types, instruction arguments, undeclared tags, double coils, unclosed ST blocks). Errors block the export. **Version history** with line-by-line comparison and restore; automatic snapshots before AI changes. |
+| Stay safe | Static validation (names, duplicates, types, instruction arguments, undeclared tags, double coils, unclosed ST blocks). Errors block the export. **Version history** with line-by-line comparison and restore; automatic snapshots before AI changes. **Ladder simulator** to test the logic before exporting. |
 | Deliver | Export **L5X**, **SCL**, **PLCopen XML**, tag CSVs, JSON, or a **printable HTML documentation** (print it to PDF). |
 | Keep control | Local SQLite database, folders with drag and drop, daily automatic backup, one-click restore. API keys are never included in backups. |
 
@@ -107,6 +107,16 @@ Cross-references, findings and an optional AI review, so you can understand a pr
 Upload the document, get a summary of the scope, questions for the customer and a proposed tag list.
 
 ![Quote analysis](docs/screenshots/11-quote.png)
+
+### Ladder simulator
+
+Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).
+
+![Ladder simulator](docs/screenshots/14-simulator.png)
+
+**Test scenarios**: write `set` / `wait` / `expect` steps, run them against your ladder, and get pass/fail per check plus a timing diagram.
+
+![Test scenario with timing diagram](docs/screenshots/15-scenario.png)
 
 ### Version history and I/O list import
 

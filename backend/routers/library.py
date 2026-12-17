@@ -20,7 +20,8 @@ def _prog_out(p: Program, full: bool = True) -> dict:
     base = {"id": p.id, "folder_id": p.folder_id, "name": p.name, "vendor": p.vendor, "description": p.description,
             "plc_model": p.plc_model, "plc_version": p.plc_version, "updated_at": p.updated_at.isoformat() + "Z"}
     if full:
-        base |= {"spec": p.spec, "content": json.loads(p.content), "chat": json.loads(p.chat),
+        base |= {"spec": p.spec, "content": ProgramContent.model_validate(json.loads(p.content)).model_dump(),  # complète les champs absents des anciens enregistrements
+                  "chat": json.loads(p.chat),
                  "created_at": p.created_at.isoformat() + "Z"}
     return base
 

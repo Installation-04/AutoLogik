@@ -16,10 +16,11 @@ export interface ProgramMeta { id: string; folder_id: string | null; name: strin
 export interface Program extends ProgramMeta { spec: string; content: Content; chat: ChatMsg[] }
 export interface Folder { id: string; parent_id: string | null; name: string }
 
+interface SimFlags { pin?: boolean; pout?: boolean; val?: number | string | null; info?: string[] }
 export type LadderNode =
-  | { type: "seq"; items: LadderNode[] }
-  | { type: "branch"; paths: LadderNode[] }
-  | { type: "inst"; name: string; args: string[]; kind: string };
+  | ({ type: "seq"; items: LadderNode[] } & SimFlags)
+  | ({ type: "branch"; paths: LadderNode[] } & SimFlags)
+  | ({ type: "inst"; name: string; args: string[]; kind: string } & SimFlags);
 export interface LadderRung { number: number; comment: string; text: string; tree?: LadderNode; error?: string }
 
 export interface ExportTarget { id: string; label: string; hint: string; vendors: Vendor[]; ext: string }

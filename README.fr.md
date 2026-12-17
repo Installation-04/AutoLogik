@@ -30,7 +30,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 
 ## Fonctionnalités
 
-- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé. **Analyse** d'un programme existant (importé en L5X par exemple) : références croisées des tags, détection des tags orphelins, doubles écritures et verrouillages jamais déverrouillés, plus une revue par IA (générale, explication, sécurité, optimisation). **Devis** : téléverse un PDF (avec texte), DOCX, XLSX ou TXT, l'IA en tire l'étendue, les E/S, les questions à poser au client et des tags à ajouter. **Historique de versions** (instantanés nommés ou automatiques avant l'IA, comparaison ligne à ligne, restauration), **import d'une liste d'E/S** (CSV ou Excel : Nom, Adresse, Type, Description, DI/DO/AI/AO), **renommage d'un tag partout** (liste + code) et **documentation HTML imprimable** du programme (export → Imprimer en PDF).
+- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé. **Analyse** d'un programme existant (importé en L5X par exemple) : références croisées des tags, détection des tags orphelins, doubles écritures et verrouillages jamais déverrouillés, plus une revue par IA (générale, explication, sécurité, optimisation). **Devis** : téléverse un PDF (avec texte), DOCX, XLSX ou TXT, l'IA en tire l'étendue, les E/S, les questions à poser au client et des tags à ajouter. **Historique de versions** (instantanés nommés ou automatiques avant l'IA, comparaison ligne à ligne, restauration), **import d'une liste d'E/S** (CSV ou Excel : Nom, Adresse, Type, Description, DI/DO/AI/AO), **renommage d'un tag partout** (liste + code) et **documentation HTML imprimable** du programme (export → Imprimer en PDF). **Simulateur de ladder** (onglet Logique → Simuler) : le courant s'allume en vert, tu bascules ou forces des entrées, temporisateurs et compteurs avancent ; modèle de balayage simplifié, **scénarios de test** rejouables avec chronogramme ; pas un émulateur de contrôleur (voir `docs/compatibility.md`).
 - **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
 - **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
 - **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
@@ -60,6 +60,14 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 | Historique de versions | Import d'une liste d'E/S |
 |---|---|
 | ![](docs/screenshots/12-versions.png) | ![](docs/screenshots/13-io-import.png) |
+
+Simulateur de ladder :
+
+![](docs/screenshots/14-simulator.png)
+
+Scénarios de test (`set` / `wait` / `expect`) avec résultat par vérification et chronogramme :
+
+![](docs/screenshots/15-scenario.png)
 
 ## Installation
 
