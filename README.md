@@ -32,6 +32,8 @@ AutoLogik is a desktop tool for controls technicians. An AI model (a hosted API 
 
 **Windows:** download `AutoLogik.exe` from the [latest release](https://github.com/Installation-04/AutoLogik/releases/latest) and double-click it. It uses WebView2, included with current Windows 10 and 11. A new release is published automatically for each change merged to `main`.
 
+**Updates:** at startup, AutoLogik checks the public GitHub releases page (nothing of yours is sent; switch it off in Settings → About) and shows a banner when a newer version exists. In the Windows exe, *Update* downloads the new `AutoLogik.exe`, verifies its SHA-256 against the release's `.sha256` file, backs up your data, then restarts on the new version (the old exe is kept as `AutoLogik.exe.bak`). Elsewhere, it links to the release page.
+
 **From source** (Windows, macOS, Linux):
 
 ```sh

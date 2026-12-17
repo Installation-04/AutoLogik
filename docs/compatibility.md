@@ -35,3 +35,7 @@ The simulator (Logic tab → **Simulate**) runs a simplified scan model of the n
 ## Format references
 
 A reference is the analysis of a real file you export from your software version. What it changes: for L5X exports, `SchemaRevision`, `SoftwareRevision` and `ExportOptions` are taken from it; the comparison lists attributes and elements that differ from the reference; the AI receives a short summary. What it does **not** do: it does not rewrite the exporter's structure for each version, and the comparison only knows what your (usually small) reference file contains, so an "absent from reference" item is informational. The reference-matching code was tested with a hand-written sample file, not with real exports from every software version.
+
+## Updates
+
+The check (GitHub releases API) and the SHA-256 verification are covered by automated tests with mocked network calls. The replacement step is a generated Windows batch script (wait for exit, move the new exe over the old one, roll back on failure, relaunch); it was **not** run on a real Windows machine from the development environment. The exe is not code-signed, so SmartScreen may still warn. If an in-place update fails, download the exe from the releases page; the previous one is kept as `AutoLogik.exe.bak`.

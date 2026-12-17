@@ -83,6 +83,8 @@ Scénarios de test (`set` / `wait` / `expect`) avec résultat par vérification 
 
 Télécharge `AutoLogik.exe` dans la [dernière release](https://github.com/Installation-04/AutoLogik/releases/latest) et double-clique. Utilise WebView2 (inclus avec Windows 10/11 récents). Une release est publiée automatiquement à chaque changement fusionné dans `main`.
 
+**Mises à jour :** au démarrage, AutoLogik consulte la page publique des releases GitHub (rien de tes données n'est envoyé ; désactivable dans Réglages → À propos) et affiche une bannière si une version plus récente existe. Dans l'exe Windows, *Mettre à jour* télécharge le nouvel `AutoLogik.exe`, vérifie son SHA-256 avec le fichier `.sha256` de la release, sauvegarde tes données, puis redémarre sur la nouvelle version (l'ancien exe reste en `AutoLogik.exe.bak`). Ailleurs, un lien mène à la page de la release.
+
 ### Depuis les sources
 
 ```bash
