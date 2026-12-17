@@ -21,3 +21,12 @@ If an import fails, open an issue with the software version, the exact error mes
 - All tags have program scope. `TIMER` and `COUNTER` tags are declared without member values except the preset.
 - The static analysis is heuristic (it reads the neutral text, it is not a compiler). A tag "never written" can be normal for a physical input or a value written by an HMI.
 - Quote analysis reads PDFs that contain text. Scanned PDFs need OCR, which is not supported.
+
+## Ladder simulator
+
+The simulator (Logic tab → **Simulate**) runs a simplified scan model of the neutral ladder text: rungs top to bottom, branches as OR, contacts, compares, coils (`OTE/OTL/OTU`), `ONS/OSR/OSF`, timers (`TON/TOF/RTO`), counters (`CTU/CTD`), `MOV/ADD/SUB/MUL/DIV/MOD/NEG/ABS/SQR/CPT`, `JSR/RET` and ladder AOIs called from a rung. It is **not** a controller emulator.
+
+- Ladder only; ST and FBD routines are skipped with a warning. Unknown instructions are treated as a pass-through (a warning says so).
+- Time advances by a fixed step per scan (10 ms to 1 s); there is no task scheduling, prescan, fault handling or real I/O.
+- `CTD` semantics are approximate. Timer/counter behaviour follows the usual description of Logix instructions, not a test against a real controller.
+- Use it to check the logic you wrote; do not rely on it to validate a machine's safety behaviour.

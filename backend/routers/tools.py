@@ -32,3 +32,26 @@ def rename_tag(data: RenameIn):
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
     return {"content": content.model_dump(), **info}
+
+
+class SimIn(BaseModel):
+    content: ProgramContent
+    state: dict | None = None
+    forced: dict[str, bool | int | float] = Field(default_factory=dict)
+    dt_ms: int = Field(default=100, ge=1, le=5000)
+    scans: int = Field(default=1, ge=0, le=100)
+    set: dict[str, bool | int | float] = Field(default_factory=dict)   # écritures ponctuelles (ex. entrée basculée)
+
+
+@router.post("/simulate")
+def simulate(data: SimIn):
+    """Fait avancer le simulateur de ladder de `scans` balayages (sans état serveur : l'état est renvoyé au client)."""
+    from backend.plc.sim import Simulator
+    sim = Simulator(data.content, data.state, data.forced)
+    for k, v in data.set.items():
+        sim.state[k.lower()] = v
+    for _ in range(data.scans):
+        sim.scan(data.dt_ms)
+    if data.scans == 0:
+        sim.scan(0)
+    return {"state": sim.state, "trace": sim.trace(), "watch": sim.watch(), "warnings": sim.warnings}

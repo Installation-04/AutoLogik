@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { Plus, Sparkles, Trash2 } from "lucide-react";
+import { Plus, Sparkles, Trash2, Zap } from "lucide-react";
 import { api } from "../api";
-import type { AOI, FbdGraph, LadderRung, Language, Routine, Vendor } from "../types";
+import type { AOI, FbdGraph, LadderRung, Language, Routine, Tag, Vendor } from "../types";
 import CodeEditor from "../components/CodeEditor";
 import Fbd from "../components/Fbd";
 import Ladder from "../components/Ladder";
+import SimPanel from "../components/SimPanel";
 import { useConfirm } from "../components/ui";
 
 const PLACEHOLDER: Record<Language, string> = {
@@ -14,13 +15,14 @@ const PLACEHOLDER: Record<Language, string> = {
 };
 const LANG_NAME: Record<Language, string> = { RLL: "Ladder", ST: "ST", FBD: "FBD" };
 
-export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk, emptyTitle, defaultMain }: {
-  vendor: Vendor; routines: Routine[]; aois: AOI[]; onChange: (r: Routine[]) => void; onAsk?: (target?: string) => void; emptyTitle?: string; defaultMain?: string;
+export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk, emptyTitle, defaultMain, simTags }: {
+  vendor: Vendor; routines: Routine[]; aois: AOI[]; onChange: (r: Routine[]) => void; onAsk?: (target?: string) => void; emptyTitle?: string; defaultMain?: string; simTags?: Tag[];
 }) {
   const confirm = useConfirm();
   const [idx, setIdx] = useState(0);
   const [rungs, setRungs] = useState<LadderRung[]>([]);
   const [graph, setGraph] = useState<FbdGraph | null>(null);
+  const [sim, setSim] = useState(false);
   const r: Routine | undefined = routines[Math.min(idx, routines.length - 1)];
 
   useEffect(() => { if (idx >= routines.length && routines.length) setIdx(routines.length - 1); }, [routines.length, idx]);
@@ -83,6 +85,7 @@ export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk
             <button className="btn btn-primary !py-1" onClick={() => onAsk("")} title="L'IA crée une nouvelle routine dans ce programme"><Sparkles size={13} /> Générer par IA</button>
             <button className="btn !py-1" onClick={() => onAsk(r.name)} title="L'IA réécrit cette routine">Réécrire « {r.name.length > 14 ? r.name.slice(0, 13) + "…" : r.name} »</button>
           </>}
+          {simTags && <button className={`btn !py-1 ${sim ? "btn-primary" : ""}`} onClick={() => setSim((x) => !x)} title="Simuler le ladder : forcer des entrées et voir le courant circuler"><Zap size={13} /> Simuler</button>}
           <input className="input !w-44 !py-1" value={r.name} onChange={(e) => update(idx, { name: e.target.value })} aria-label="Nom de la routine" />
           <label className="flex items-center gap-1.5 text-xs text-muted"><input type="checkbox" checked={r.is_main} onChange={() => update(idx, { is_main: true })} /> Principale</label>
           <button className="icon-btn hover:!text-err" onClick={remove} aria-label="Supprimer la routine"><Trash2 size={15} /></button>
@@ -95,7 +98,11 @@ export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk
         <div className="min-h-[260px]">
           <CodeEditor value={r.code} language={r.language} onChange={(code) => update(idx, { code })} placeholder={PLACEHOLDER[r.language]} />
         </div>
-        {split && (
+        {sim && simTags ? (
+          <div className="min-h-0 overflow-hidden rounded-xl border border-line bg-bg">
+            <SimPanel tags={simTags} routines={routines} aois={aois} routine={r.name} />
+          </div>
+        ) : split && (
           <div className="min-h-0 overflow-auto rounded-xl border border-line bg-bg">
             <div className="sticky top-0 z-10 border-b border-line bg-panel/90 px-4 py-2 text-xs font-medium text-muted backdrop-blur">
               {r.language === "RLL" ? `Aperçu ladder · ${rungs.length} échelon${rungs.length > 1 ? "s" : ""}` : `Aperçu FBD · ${graph?.networks.length ?? 0} réseau${(graph?.networks.length ?? 0) > 1 ? "x" : ""}`}

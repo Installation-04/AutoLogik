@@ -106,7 +106,19 @@ function branch(n: Extract<LadderNode, { type: "branch" }>): Box {
 }
 
 function layout(n: LadderNode): Box {
-  return n.type === "inst" ? inst(n) : n.type === "seq" ? seq(n) : branch(n);
+  const b = n.type === "inst" ? inst(n) : n.type === "seq" ? seq(n) : branch(n);
+  if (n.pin === undefined) return b;
+  const cls = n.pout ? "on" : n.pin ? "inp" : "";
+  const info = n.type === "inst" ? n.info : undefined;
+  return { ...b, draw: (x, y) => (
+    <g className={cls}>
+      {b.draw(x, y)}
+      {info && <text x={x + b.w / 2} y={y + b.h + 11} textAnchor="middle" className="lm">{info.join("  ")}</text>}
+    </g>) };
+}
+
+function hasInfo(n: LadderNode): boolean {
+  return n.type === "inst" ? !!n.info : n.type === "seq" ? n.items.some(hasInfo) : n.paths.some(hasInfo);
 }
 
 export default function Ladder({ rungs }: { rungs: LadderRung[] }) {
@@ -117,11 +129,12 @@ export default function Ladder({ rungs }: { rungs: LadderRung[] }) {
       <style>{`.ladder .lw{stroke:rgb(var(--c-muted));stroke-width:1.6}.ladder .ls{stroke:rgb(var(--c-ink));stroke-width:2.2}
       .ladder .lt{fill:rgb(var(--c-ink));font:12px ui-monospace,Consolas,monospace}.ladder .lm{fill:rgb(var(--c-muted));font:10.5px ui-monospace,Consolas,monospace}
       .ladder .lb{fill:rgb(var(--c-panel));stroke:rgb(var(--c-ink) / .7);stroke-width:1.4}.ladder .lh{fill:rgb(var(--c-brand) / .16);stroke:none}
+      .ladder .on .lw{stroke:rgb(34 197 94)}.ladder .on .ls{stroke:rgb(34 197 94)}.ladder .inp>.lw:first-of-type,.ladder .inp line.lw:first-of-type{stroke:rgb(34 197 94)}
       .ladder .rail{stroke:rgb(var(--c-brand));stroke-width:3}`}</style>
       {rungs.length === 0 && <p className="py-12 text-center text-sm text-muted">Aucun échelon. Écris du ladder à gauche (ex. <code className="font-mono">XIC(Start)OTE(Motor);</code>) ou demande à l'assistant.</p>}
       {rungs.map((r, i) => {
         const b = laid[i];
-        const H = b ? b.h + 12 : 0;
+        const H = b ? b.h + 12 + (r.tree && hasInfo(r.tree) ? 14 : 0) : 0;
         return (
           <div key={i} className="card overflow-x-auto">
             <div className="flex items-baseline gap-3 border-b border-line px-4 py-2">
