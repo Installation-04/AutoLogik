@@ -1,3 +1,64 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+:root {
+  /* Thème sombre Windows 11 (accent bleu Windows) */
+  --c-bg: 32 32 32; --c-panel: 43 43 43; --c-raised: 55 55 55; --c-line: 66 66 66; --c-ctl: 56 56 56;
+  --c-ink: 255 255 255; --c-muted: 168 168 168; --c-brand: 96 205 255; --c-on-brand: 0 0 0;
+  --c-ok: 108 203 95; --c-err: 255 153 164; --c-warn: 252 225 0;
+  --c-rw: 239 68 68; --c-si: 20 184 166; --c-sc: 61 205 88;
+  color-scheme: dark;
+}
+.light {
+  --c-bg: 243 243 243; --c-panel: 251 251 251; --c-raised: 234 234 234; --c-line: 224 224 224; --c-ctl: 253 253 253;
+  --c-ink: 26 26 26; --c-muted: 96 96 96; --c-brand: 0 95 184; --c-on-brand: 255 255 255;
+  --c-ok: 15 123 15; --c-err: 196 43 28; --c-warn: 157 93 0;
+  color-scheme: light;
+}
+
+html, body, #root { height: 100%; }
+body { @apply bg-bg text-ink font-sans antialiased text-[13px]; overflow: hidden; }
+* { scrollbar-width: thin; scrollbar-color: rgb(var(--c-muted) / 0.5) transparent; }
+::selection { background: rgb(var(--c-brand) / 0.3); }
+/* Comme une application native : le décor (boutons, menus, onglets) ne se sélectionne pas et garde la flèche */
+button, [role="tab"], [role="menuitem"], nav, label, .chrome { user-select: none; -webkit-user-select: none; }
+button, [role="tab"], [role="menuitem"], select, summary, label, a.btn { cursor: default; }
+input, textarea { cursor: text; }
+:focus-visible { outline: 2px solid rgb(var(--c-brand)); outline-offset: 1px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
+
+@layer components {
+  /* Boutons : style « Standard » de Windows 11 */
+  .btn { @apply inline-flex items-center justify-center gap-1.5 rounded-lg border border-line bg-ctl px-3.5 py-[5px] text-[13px] text-ink transition-colors hover:bg-raised active:opacity-80 disabled:pointer-events-none disabled:opacity-40; box-shadow: 0 1px 0 rgb(0 0 0 / 0.06); }
+  .btn-primary { @apply border-transparent bg-brand text-on-brand hover:bg-brand/90 hover:border-transparent; box-shadow: none; }
+  .btn-ghost { @apply border-transparent bg-transparent text-ink/80 hover:bg-raised hover:text-ink; box-shadow: none; }
+  .btn-danger { @apply text-err hover:border-err/50; }
+  .icon-btn { @apply inline-flex items-center justify-center rounded-lg p-1.5 text-muted transition-colors hover:bg-raised hover:text-ink; }
+  /* Zone de texte Windows 11 : bordure fine, trait d'accent en bas au focus */
+  .input { @apply w-full rounded-lg border border-line bg-ctl px-2.5 py-[5px] text-[13px] text-ink outline-none transition-colors placeholder:text-muted/80 hover:bg-panel; }
+  .input:focus { @apply border-line bg-panel; box-shadow: inset 0 -2px 0 rgb(var(--c-brand)); }
+  .card { @apply rounded-xl border border-line bg-panel; }
+  .label { @apply mb-1 block text-xs text-muted; }
+  .kbd { @apply rounded border border-line bg-raised px-1.5 py-0.5 font-mono text-[11px] text-muted; }
+  /* Barre de menus, menus déroulants, barre de commandes, barre d'état */
+  .menu-pop { @apply w-max rounded-xl border border-line bg-panel p-1 shadow-2xl; animation: fade .12s ease-out; }
+  .menu-item { @apply flex w-full whitespace-nowrap items-center gap-2.5 rounded-lg px-2 py-[5px] text-left text-[13px] hover:bg-raised disabled:pointer-events-none disabled:opacity-40; }
+  .menu-sep { @apply my-1 h-px bg-line; }
+  .cmd { @apply inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[13px] text-ink hover:bg-raised disabled:pointer-events-none disabled:opacity-40; }
+}
+
+/* coloration du code */
+.tok-c { color: rgb(var(--c-muted)); font-style: italic; }
+.tok-k { color: rgb(var(--c-brand)); font-weight: 600; }
+.tok-i { color: #60a5fa; font-weight: 600; }
+.tok-s { color: #86efac; }
+.tok-n { color: #f0abfc; }
+.tok-p { color: rgb(var(--c-muted)); }
+.light .tok-i { color: #2563eb; } .light .tok-s { color: #15803d; } .light .tok-n { color: #a21caf; }
+
+.fade-in { animation: fade .18s ease-out; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.dots span { animation: blink 1.2s infinite both; }
+.dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%, 80%, 100% { opacity: .2; } 40% { opacity: 1; } }
