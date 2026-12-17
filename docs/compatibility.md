@@ -26,7 +26,7 @@ If an import fails, open an issue with the software version, the exact error mes
 
 The simulator (Logic tab → **Simulate**) runs a simplified scan model of the neutral ladder text: rungs top to bottom, branches as OR, contacts, compares, coils (`OTE/OTL/OTU`), `ONS/OSR/OSF`, timers (`TON/TOF/RTO`), counters (`CTU/CTD`), `MOV/ADD/SUB/MUL/DIV/MOD/NEG/ABS/SQR/CPT`, `JSR/RET` and ladder AOIs called from a rung. It is **not** a controller emulator.
 
-- Ladder only; ST and FBD routines are skipped with a warning. Unknown instructions are treated as a pass-through (a warning says so).
+- Ladder and structured text (ST/SCL) are simulated; FBD routines are skipped with a warning. ST covers assignments, `IF/ELSIF/CASE/FOR/WHILE/REPEAT`, common functions and the `TON/TOF/TP/CTU/CTD/R_TRIG/F_TRIG/RS/SR` blocks; anything else (user function blocks, pointers, structures) is reported and not executed. Unknown instructions are treated as a pass-through (a warning says so).
 - Time advances by a fixed step per scan (10 ms to 1 s); there is no task scheduling, prescan, fault handling or real I/O.
 - `CTD` semantics are approximate. Timer/counter behaviour follows the usual description of Logix instructions, not a test against a real controller.
 - Use it to check the logic you wrote; do not rely on it to validate a machine's safety behaviour.

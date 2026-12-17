@@ -59,9 +59,52 @@ def test_forced_wins():
     assert not s.state["out"]
 
 
-def test_st_routine_warns():
-    c = ProgramContent(routines=[Routine(name="Main", language="ST", code="a := 1;", is_main=True)])
+def test_fbd_routine_warns():
+    c = ProgramContent(routines=[Routine(name="Main", language="FBD", code="a := 1;", is_main=True)])
     s = Simulator(c); run(s); assert any("non simulée" in w for w in s.warnings)
+
+
+def st(code, tags):
+    return ProgramContent(tags=[Tag(name=n, data_type=t, **({"initial": i} if i else {})) for n, t, i in tags],
+                          routines=[Routine(name="Main", language="ST", code=code, is_main=True)])
+
+
+def test_st_if_elsif_real():
+    code = """Fault := (Lvl < 0.0) OR (Lvl > 100.0);
+IF Fault THEN Pump := FALSE;
+ELSIF Lvl <= Low THEN Pump := TRUE;
+ELSIF Lvl >= High THEN Pump := FALSE;
+END_IF;"""
+    s = Simulator(st(code, [("Lvl", "REAL", None), ("Low", "REAL", "30"), ("High", "REAL", "80"), ("Pump", "BOOL", None), ("Fault", "BOOL", None)]))
+    s.state["lvl"] = 20.0; run(s); assert s.state["pump"] and not s.state["fault"]
+    s.state["lvl"] = 50.0; run(s); assert s.state["pump"]          # hystérésis
+    s.state["lvl"] = 85.0; run(s); assert not s.state["pump"]
+    s.state["lvl"] = 150.0; run(s); assert s.state["fault"]
+
+
+def test_st_ton_call_and_seal():
+    code = "Restart_Timer(IN := NOT Motor AND Start, PT := T#2s);\nMotor := EStop_OK AND Start AND (Motor OR Restart_Timer.Q);"
+    s = Simulator(st(code, [("Start", "Bool", None), ("EStop_OK", "Bool", None), ("Motor", "Bool", None), ("Restart_Timer", "TON", None)]))
+    s.state["start"] = True; s.state["estop_ok"] = True
+    run(s, 15); assert not s.state["motor"]
+    run(s, 8); assert s.state["motor"]
+    s.state["start"] = False; run(s); assert not s.state["motor"]
+
+
+def test_st_case_for_and_ctu():
+    code = """CASE Step OF 1: Out := 10; 2, 3: Out := 20; ELSE Out := 0; END_CASE;
+Sum := 0; FOR i := 1 TO 4 DO Sum := Sum + i; END_FOR;
+Cnt(CU := Pulse, R := FALSE, PV := 2); Done := Cnt.Q;"""
+    s = Simulator(st(code, [("Step", "DINT", None), ("Out", "DINT", None), ("Sum", "DINT", None), ("i", "DINT", None), ("Pulse", "BOOL", None), ("Cnt", "CTU", None), ("Done", "BOOL", None)]))
+    s.state["step"] = 3; run(s); assert s.state["out"] == 20 and s.state["sum"] == 10 and not s.state["done"]
+    for _ in range(2):
+        s.state["pulse"] = True; run(s); s.state["pulse"] = False; run(s)
+    assert s.state["done"]
+
+
+def test_st_syntax_error_warns():
+    s = Simulator(st("IF a THEN b := 1;", [("a", "BOOL", None), ("b", "BOOL", None)])); run(s)
+    assert any("non simulée" in w for w in s.warnings)
 
 
 def test_api(client):

@@ -1,6 +1,6 @@
 """Simulateur de ladder (Logix texte) : balayage d'automate déterministe, temporisateurs/compteurs, AOI ladder.
 
-Sans état côté serveur : le client renvoie l'état à chaque pas. Seul le ladder est simulé (ST et FBD sont ignorés avec un avertissement).
+Sans état côté serveur : le client renvoie l'état à chaque pas. Ladder et texte structuré (ST/SCL) sont simulés ; le FBD est ignoré avec un avertissement.
 Approximation de la sémantique Logix (voir docs/compatibility.md) : ce n'est pas un émulateur de contrôleur.
 """
 import ast
@@ -195,8 +195,12 @@ class Simulator:
         return self._parsed[ctx_key]
 
     def _run(self, r: Routine, ctx: _Ctx, depth: int, key: str) -> None:
+        if r.language == "ST":
+            from backend.plc import st_sim
+            st_sim.run_routine(self, r, ctx, "st:" + key)
+            return
         if r.language != "RLL":
-            self._warn(f"lang:{r.name}", f"Routine « {r.name} » ({r.language}) non simulée : seul le ladder l'est.")
+            self._warn(f"lang:{r.name}", f"Routine « {r.name} » ({r.language}) non simulée : seuls le ladder et le texte structuré le sont.")
             return
         if depth > _MAX_DEPTH:
             self._warn("depth", "Appels JSR trop profonds (récursion ?) : exécution interrompue.")

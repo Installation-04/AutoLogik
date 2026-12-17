@@ -116,7 +116,7 @@ Not happy with what the AI produced? Everything stays editable: the code editor,
 
 ### Ladder simulator
 
-Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).
+Works on ladder and on structured text (ST/SCL, so Siemens and Schneider programs too). Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).
 
 ![Ladder simulator](docs/screenshots/14-simulator.png)
 
