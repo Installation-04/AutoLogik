@@ -44,7 +44,9 @@ def is_newer(latest: str, current: str) -> bool:
 
 def can_install() -> bool:
     """Remplacement automatique : seulement pour l'exe Windows (PyInstaller). Ailleurs, on propose le téléchargement."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False
+    return os.access(Path(sys.executable).parent, os.W_OK)  # installé dans Program Files (admin) : mise à jour via l'installateur
 
 
 def _http_json(url: str) -> dict:

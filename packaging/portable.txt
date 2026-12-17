@@ -1,0 +1,2 @@
+Ce fichier active le mode portable d'AutoLogik : les données sont stockées dans le dossier "data" à côté de AutoLogik.exe.
+Supprimez ce fichier pour utiliser le dossier utilisateur Windows (%APPDATA%\AutoLogik) à la place.
