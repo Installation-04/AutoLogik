@@ -97,3 +97,31 @@ def analyze_quote(pid: str, data: QuoteIn, db: Session = Depends(get_db)):
         return review.analyze_quote(ai_config(db), p.vendor, data.text if data.text is not None else p.spec, _platform(p, db))
     except AIError as exc:
         raise HTTPException(502, str(exc)) from exc
+
+
+class AttachmentIn(BaseModel):
+    name: str = Field(default="document", max_length=200)
+    text: str = Field(default="", max_length=300_000)
+
+
+class BriefIn(BaseModel):
+    prompt: str = Field(default="", max_length=20_000)
+    scope: str = "program"
+    target: str = ""
+    content: ProgramContent | None = None
+    spec: str | None = None
+    attachments: list[AttachmentIn] = Field(default_factory=list, max_length=8)
+
+
+@router.post("/programs/{pid}/brief")
+def structure_request(pid: str, data: BriefIn, db: Session = Depends(get_db)):
+    """Met la demande en forme (sections claires : objectif, plateforme, portée, documents, contraintes, livrable, points à confirmer). Sans appel à l'IA."""
+    from backend.ai import brief
+    p = db.get(Program, pid)
+    if not p:
+        raise HTTPException(404, "Programme introuvable")
+    r = db.get(FormatRef, p.format_ref) if p.format_ref else None
+    return brief.build(p.vendor, data.prompt, platform=" ".join(x for x in (p.plc_model, p.plc_version) if x.strip()), scope=data.scope, target=data.target,
+                       spec=data.spec if data.spec is not None else p.spec, conventions=load(db)["ai_conventions"],
+                       content=data.content or ProgramContent.model_validate(json.loads(p.content)),
+                       attachments=[a.model_dump() for a in data.attachments], reference=json.loads(r.analysis).get("summary", "") if r else "")

@@ -61,6 +61,8 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 |---|---|
 | ![](docs/screenshots/12-versions.png) | ![](docs/screenshots/13-io-import.png) |
 
+**Demande structurée** : joins un devis ou un cahier des charges (PDF, DOCX, XLSX, TXT) et clique sur la baguette : AutoLogik transforme ta demande libre, les documents, l'automate/la version cible, la portée et le programme actuel en un **brief structuré** (objectif, plateforme, portée, programme actuel, documents, contraintes, livrable, points à confirmer), lisible et modifiable avant l'envoi, sans appel à l'IA.
+
 **Références de format** : la structure exacte du fichier dépend de la version du logiciel du fabricant. Importe un petit **export réel de ta version** (L5X Studio 5000, PLCopen XML Machine Expert, source SCL TIA Portal) : AutoLogik l'analyse, reprend la révision, le schéma et les options d'export du L5X dans ses exports, te montre les **écarts** entre ce qu'il génère et ce que ton logiciel écrit, et donne le résumé à l'IA. Seule l'analyse est conservée, pas le fichier ; les écarts sont signalés (pas corrigés en silence) pour que tu les testes.
 
 Pas satisfait de ce que l'IA a produit ? Tout reste modifiable à la main : éditeur de code, tags, paramètres d'AOI et, dans l'aperçu ladder, chaque échelon peut être déplacé, modifié (avec son commentaire), supprimé ou ajouté via les boutons de son en-tête.

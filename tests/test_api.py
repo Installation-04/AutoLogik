@@ -166,3 +166,13 @@ def test_format_reference_flow(client):
 def test_reference_rejects_doctype(client):
     r = client.post("/api/references", files={"file": ("x.xml", b'<!DOCTYPE a [<!ENTITY b "c">]><a/>')})
     assert r.status_code == 422
+
+
+def test_structured_brief(client):
+    p = client.post("/api/programs", json={"name": "B", "vendor": "siemens", "plc_model": "S7-1500", "plc_version": "V18"}).json()
+    r = client.post(f"/api/programs/{p['id']}/brief", json={"prompt": "Convoyeur avec un moteur et un détecteur", "attachments": [{"name": "devis.pdf", "text": "Le moteur démarre après 5 s. Arrêt d'urgence NF."}]})
+    assert r.status_code == 200
+    d = r.json()["brief"]
+    assert "## Objectif" in d and "S7-1500 V18" in d and "## Document fourni : devis.pdf" in d and "## Livrable attendu" in d
+    assert "Arrêt d'urgence / sécurité" not in " ".join(r.json()["questions"])   # le devis en parle
+    assert "Défauts et alarmes" in " ".join(r.json()["questions"])              # absent partout → question

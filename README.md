@@ -108,6 +108,12 @@ Upload the document, get a summary of the scope, questions for the customer and 
 
 ![Quote analysis](docs/screenshots/11-quote.png)
 
+### Structured requests for the AI
+
+Attach a quote or spec (PDF, DOCX, XLSX, TXT) and click the wand: AutoLogik turns your free-form request, the documents, the target controller/version, the scope and the current program into a **structured brief** (objective, platform, scope, current program, documents, constraints, deliverable, points to confirm). You can read and edit it before sending. It does not call the AI and works without a key.
+
+![Structured brief](docs/screenshots/17-structured-brief.png)
+
 ### Format references (your software version)
 
 The exact file structure depends on the vendor software version, and we cannot check every version. Import a small **real export from your version** (an L5X from Studio 5000, a PLCopen XML from Machine Expert, an SCL source from TIA Portal) as a *format reference*. AutoLogik analyses it (header, schema/software revision, export options, element and attribute structure, sample elements), reuses the L5X header values in its exports, shows a **comparison** between what it generates and what your software wrote, and passes the summary to the AI as context. Only the analysis is stored, not the file. The reference does not make the exporter rewrite its own structure: differences are reported so you can test them, not silently fixed.
