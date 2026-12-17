@@ -5,7 +5,7 @@ import sys
 sep = ";" if sys.platform == "win32" else ":"
 subprocess.check_call([
     sys.executable, "-m", "PyInstaller", "--noconfirm", "--clean", "--onefile", "--noconsole",
-    "--name", "AutoLogik", "--add-data", f"frontend/dist{sep}frontend/dist",
+    "--name", "AutoLogik", "--icon", "packaging/AutoLogik.ico", "--add-data", f"frontend/dist{sep}frontend/dist",
     "--collect-submodules", "uvicorn", "--collect-submodules", "backend", "--hidden-import", "multipart", "--hidden-import", "pypdf",
     "desktop.py",
 ])

@@ -123,7 +123,7 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
               {m.role === "user" ? <User size={14} /> : m.error ? <AlertTriangle size={14} className="text-err" /> : <Bot size={14} className="text-brand" />}
             </div>
             <div className={`max-w-[85%] space-y-2 ${m.role === "user" ? "items-end" : ""}`}>
-              <div className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-brand text-[#0b0f14]" : m.error ? "border border-err/40 bg-err/5" : "border border-line bg-panel"}`}>{m.content}</div>
+              <div className={`whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-[13.5px] leading-relaxed ${m.role === "user" ? "bg-brand text-on-brand" : m.error ? "border border-err/40 bg-err/5" : "border border-line bg-panel"}`}>{m.content}</div>
               {m.proposal && (
                 <div className="card p-3.5">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12.5px]">

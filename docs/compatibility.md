@@ -39,3 +39,7 @@ A reference is the analysis of a real file you export from your software version
 ## Updates
 
 The check (GitHub releases API) and the SHA-256 verification are covered by automated tests with mocked network calls. The replacement step is a generated Windows batch script (wait for exit, move the new exe over the old one, roll back on failure, relaunch); it was **not** run on a real Windows machine from the development environment. The exe is not code-signed, so SmartScreen may still warn. If an in-place update fails, download the exe from the releases page; the previous one is kept as `AutoLogik.exe.bak`.
+
+## Windows packaging
+
+The release workflow builds the exe, the portable zip and the Inno Setup installer on a real Windows runner, starts the exe and checks `/health` (and that portable mode writes its `data` folder), then runs a silent install and uninstall of the installer. The look (menu bar, command bar, status bar, Windows 11 colours and radii) was checked in Chromium on Linux with a fallback font: Segoe UI is only used on Windows, and the window title bar and its buttons are the native Windows ones (WebView2/pywebview), not drawn by the app. Link opening and the window-title bridge go through pywebview and were not run on Windows from the development environment.

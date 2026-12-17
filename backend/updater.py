@@ -20,6 +20,7 @@ from backend import backup, config
 REPO = "Installation-04/AutoLogik"
 API_LATEST = f"https://api.github.com/repos/{REPO}/releases/latest"
 ASSET_PREFIX = f"https://github.com/{REPO}/releases/download/"
+LINK_BASE = f"https://github.com/{REPO}"
 EXE_NAME = "AutoLogik.exe"
 MAX_EXE_BYTES = 300 * 1024 * 1024
 TTL = 600  # secondes : évite de solliciter GitHub à chaque ouverture
@@ -30,6 +31,10 @@ _lock = threading.Lock()
 
 class UpdateError(Exception):
     pass
+
+
+def link_allowed(url: str) -> bool:
+    return url == LINK_BASE or url.startswith(LINK_BASE + "/")
 
 
 def parse_version(text: str) -> tuple[int, ...] | None:
@@ -44,7 +49,9 @@ def is_newer(latest: str, current: str) -> bool:
 
 def can_install() -> bool:
     """Remplacement automatique : seulement pour l'exe Windows (PyInstaller). Ailleurs, on propose le téléchargement."""
-    return sys.platform == "win32" and bool(getattr(sys, "frozen", False))
+    if sys.platform != "win32" or not getattr(sys, "frozen", False):
+        return False
+    return os.access(Path(sys.executable).parent, os.W_OK)  # installé dans Program Files (admin) : mise à jour via l'installateur
 
 
 def _http_json(url: str) -> dict:

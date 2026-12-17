@@ -13,6 +13,7 @@ import NotesTab from "./NotesTab";
 import VersionsTab from "./VersionsTab";
 import ExportModal from "./ExportModal";
 import ReferencesModal from "./ReferencesModal";
+import { ACTIONS, setStatus } from "../components/status";
 
 type TabId = "assistant" | "logic" | "aoi" | "tags" | "checks" | "analysis" | "versions" | "notes";
 type Save = "saved" | "dirty" | "saving" | "error";
@@ -72,6 +73,18 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
     return () => window.clearTimeout(t);
   }, [p.vendor, p.content]);
 
+  // barre d'état + commandes des menus (Exporter, Références de format)
+  useEffect(() => {
+    const onExport = async () => { await flush(); setExporting(true); };
+    const onRefs = () => setRefsOpen(true);
+    window.addEventListener(ACTIONS.export, onExport); window.addEventListener(ACTIONS.refs, onRefs);
+    return () => { window.removeEventListener(ACTIONS.export, onExport); window.removeEventListener(ACTIONS.refs, onRefs); };
+  }, [flush]);
+  useEffect(() => { setStatus({ program: { name: p.name, vendor: p.vendor, model: p.plc_model ?? "", version: p.plc_version ?? "" } }); }, [p.name, p.vendor, p.plc_model, p.plc_version]);
+  useEffect(() => { setStatus({ save }); }, [save]);
+  useEffect(() => { setStatus({ errors: issues.filter((i) => i.level === "error").length, warnings: issues.filter((i) => i.level === "warning").length }); }, [issues]);
+  useEffect(() => () => setStatus({ program: null, save: null, errors: 0, warnings: 0 }), []);
+
   const errors = issues.filter((i) => i.level === "error").length;
   const warnings = issues.filter((i) => i.level === "warning").length;
   useEffect(() => { if (tab === "versions") void flush(); }, [tab, flush]);   // la comparaison se fait sur l'état enregistré
@@ -106,7 +119,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
               className="w-40 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Modèle d'automate" />
             <input list="plc-version" value={p.plc_version ?? ""} onChange={(e) => patch({ plc_version: e.target.value })} placeholder={VERSION_HINTS[p.vendor].versionLabel}
               className="w-64 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Version du logiciel cible" />
-            <button onClick={() => setRefsOpen(true)} className={`flex items-center gap-1 rounded px-1.5 py-0.5 hover:text-ink ${p.format_ref ? "text-ok" : ""}`} title="Références de format : importe un export réel de ta version du logiciel">
+            <button onClick={() => setRefsOpen(true)} className={`flex items-center gap-1 whitespace-nowrap rounded px-1.5 py-0.5 hover:text-ink ${p.format_ref ? "text-ok" : ""}`} title="Références de format : importe un export réel de ta version du logiciel">
               <BookMarked size={12} /> {p.format_ref ? "Référence active" : "Référence de format"}
             </button>
             <datalist id="plc-model">{VERSION_HINTS[p.vendor].model.map((m) => <option key={m} value={m} />)}</datalist>

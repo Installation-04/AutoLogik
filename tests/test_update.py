@@ -82,3 +82,13 @@ def test_install_flow_and_hash_check(monkeypatch, tmp_path):
 
 def test_update_check_setting_default(client):
     assert client.get("/api/settings").json()["settings"]["update_check"] == "on"
+
+
+def test_open_url_only_for_repo(client, monkeypatch):
+    opened = []
+    monkeypatch.setattr("backend.routers.update.webbrowser.open", lambda u: opened.append(u))
+    assert client.post("/api/update/open", json={"url": "https://evil.example/x"}).status_code == 400
+    assert client.post("/api/update/open", json={"url": "https://github.com/Installation-04/AutoLogikEvil"}).status_code == 400
+    assert client.post("/api/update/open", json={"url": "https://github.com/Installation-04/AutoLogik@evil.com/"}).status_code == 400
+    ok = client.post("/api/update/open", json={"url": "https://github.com/Installation-04/AutoLogik/releases/latest"})
+    assert ok.status_code == 200 and opened[-1].endswith("/releases/latest")

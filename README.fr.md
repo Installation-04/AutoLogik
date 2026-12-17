@@ -81,7 +81,15 @@ Scénarios de test (`set` / `wait` / `expect`) avec résultat par vérification 
 
 ### Windows (exe)
 
-Télécharge `AutoLogik.exe` dans la [dernière release](https://github.com/Installation-04/AutoLogik/releases/latest) et double-clique. Utilise WebView2 (inclus avec Windows 10/11 récents). Une release est publiée automatiquement à chaque changement fusionné dans `main`.
+Choisis un fichier dans la [dernière release](https://github.com/Installation-04/AutoLogik/releases/latest) :
+
+| Fichier | Pour | Remarques |
+|---|---|---|
+| `AutoLogik-Setup-x.y.z.exe` | Installateur | Raccourci du menu Démarrer et désinstallation. Installation pour ton utilisateur sans droits administrateur par défaut (ou pour tous les utilisateurs si tu le choisis). Tes programmes et réglages sont conservés à la désinstallation. |
+| `AutoLogik-Portable-x.y.z.zip` | Portable | Décompresse où tu veux (clé USB incluse) et double-clique `AutoLogik.exe`. Les données vont dans un dossier `data` à côté de l'exe (grâce à `portable.txt`). |
+| `AutoLogik.exe` | Exe seul | Ce que télécharge la mise à jour intégrée. Sans `portable.txt`, les données vont dans `%APPDATA%\AutoLogik`. |
+
+Chaque fichier a son `.sha256`. L'app utilise WebView2 (inclus avec Windows 10/11 récents) et ressemble à un programme Windows 11 : barre de menus, barre de commandes, barre d'état, thème clair/sombre selon le système. Les fichiers ne sont pas signés : SmartScreen peut avertir au premier lancement. Une release est publiée automatiquement à chaque changement fusionné dans `main`.
 
 **Mises à jour :** au démarrage, AutoLogik consulte la page publique des releases GitHub (rien de tes données n'est envoyé ; désactivable dans Réglages → À propos) et affiche une bannière si une version plus récente existe. Dans l'exe Windows, *Mettre à jour* télécharge le nouvel `AutoLogik.exe`, vérifie son SHA-256 avec le fichier `.sha256` de la release, sauvegarde tes données, puis redémarre sur la nouvelle version (l'ancien exe reste en `AutoLogik.exe.bak`). Ailleurs, un lien mène à la page de la release.
 

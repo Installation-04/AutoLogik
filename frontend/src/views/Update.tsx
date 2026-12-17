@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ArrowUpCircle, ExternalLink, RefreshCw, X } from "lucide-react";
-import { api } from "../api";
+import { api, openExternal } from "../api";
 import type { Settings, UpdateInfo } from "../types";
 import { Spinner, useConfirm, useToast } from "../components/ui";
 
@@ -53,16 +53,17 @@ export function UpdateBanner({ info, onDetails }: { info: UpdateInfo | null; onD
       <button className="btn" onClick={onDetails}>Détails</button>
       {info.can_install
         ? <button className="btn btn-primary" disabled={installing} onClick={() => void install(info)}>{installing ? <Spinner /> : null}Mettre à jour</button>
-        : <a className="btn btn-primary" href={info.releases_url} target="_blank" rel="noreferrer"><ExternalLink size={14} />Télécharger</a>}
+        : <button className="btn btn-primary" onClick={() => openExternal(info.releases_url)}><ExternalLink size={14} />Télécharger</button>}
       <button className="icon-btn" title="Ignorer cette version" onClick={() => { localStorage.setItem(key, "1"); setHidden(true); }}><X size={15} /></button>
     </div>
   );
 }
 
-export function UpdatePanel({ s, setS, known }: { s: Settings | null; setS: (s: Settings) => void; known?: UpdateInfo | null }) {
+export function UpdatePanel({ s, setS, known, autoRun }: { s: Settings | null; setS: (s: Settings) => void; known?: UpdateInfo | null; autoRun?: boolean }) {
   const toast = useToast();
   const { info: fetched, error, busy, refresh } = useUpdate(false);
   const info = fetched ?? known ?? null;
+  useEffect(() => { if (autoRun) void refresh(); }, [autoRun, refresh]);
   const { installing, install } = useInstall();
   const on = (s?.update_check ?? "on") === "on";
   async function toggle(v: boolean) {
@@ -88,7 +89,7 @@ export function UpdatePanel({ s, setS, known }: { s: Settings | null; setS: (s: 
           {info.notes && <pre className="max-h-40 overflow-auto whitespace-pre-wrap rounded-lg bg-raised p-2.5 text-xs text-muted">{info.notes}</pre>}
           <div className="flex gap-2">
             {info.can_install && <button className="btn btn-primary" disabled={installing} onClick={() => void install(info)}>{installing ? <Spinner /> : <ArrowUpCircle size={14} />}Installer et redémarrer</button>}
-            <a className="btn" href={info.page || info.releases_url} target="_blank" rel="noreferrer"><ExternalLink size={14} />Page de la release</a>
+            <button className="btn" onClick={() => openExternal(info.page || info.releases_url)}><ExternalLink size={14} />Page de la release</button>
           </div>
           {!info.can_install && <p className="text-xs text-muted">L'installation automatique est réservée à l'exe Windows ; ici, téléchargez la release manuellement.</p>}
         </div>
