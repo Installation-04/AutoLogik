@@ -59,11 +59,6 @@ def test_forced_wins():
     assert not s.state["out"]
 
 
-def test_fbd_routine_warns():
-    c = ProgramContent(routines=[Routine(name="Main", language="FBD", code="a := 1;", is_main=True)])
-    s = Simulator(c); run(s); assert any("non simulée" in w for w in s.warnings)
-
-
 def st(code, tags):
     return ProgramContent(tags=[Tag(name=n, data_type=t, **({"initial": i} if i else {})) for n, t, i in tags],
                           routines=[Routine(name="Main", language="ST", code=code, is_main=True)])
@@ -129,3 +124,57 @@ def test_scenario(client):
     assert ok == [True] * 8 + [False, False]   # 9e = expect Out 0 raté, 10e = commande inconnue
     assert d["passed"] == 4 and d["failed"] == 2 and d["duration_ms"] == 1300
     assert any(v for _, v in d["signals"]["Out"])
+
+
+def _aoi_program():
+    from backend.plc.ir import Param
+    aoi = AOI(name="Pump_Ctrl", parameters=[Param(name="Cmd", usage="input"), Param(name="Fault", usage="input"), Param(name="Run", usage="output")],
+              locals=[Tag(name="Latched", data_type="BOOL"), Tag(name="Dly", data_type="TON")],
+              routines=[Routine(name="Logic", language="RLL", is_main=True, code="XIC(Fault)OTL(Latched);\nXIC(Cmd)XIO(Latched)OTE(Run);")])
+    tags = [Tag(name=n, data_type="BOOL") for n in ("Auto", "Flt", "Out", "Level_Hi")] + [Tag(name="P1", data_type="Pump_Ctrl"), Tag(name="Level", data_type="REAL")]
+    return aoi, tags
+
+
+def test_aoi_called_from_fbd():
+    aoi, tags = _aoi_program()
+    code = "Level_Hi := GT(Level, 80.0);\nP1: Pump_Ctrl(Cmd := AND(Auto, NOT(Level_Hi)), Fault := Flt);\nOut := P1.Run;"
+    s = Simulator(ProgramContent(tags=tags, aois=[aoi], routines=[Routine(name="Main", language="FBD", code=code, is_main=True)]))
+    s.state["auto"] = True; run(s); assert s.state["out"] and not s.warnings
+    s.state["level"] = 90.0; run(s); assert not s.state["out"]            # niveau haut coupe la commande
+    s.state["level"] = 10.0; s.state["flt"] = True; run(s)
+    s.state["flt"] = False; run(s); assert not s.state["out"]            # défaut mémorisé dans l'instance
+
+
+def test_aoi_called_from_st_with_named_outputs():
+    aoi, tags = _aoi_program()
+    code = "P1(Cmd := Auto, Fault := Flt, Run => Out);"
+    s = Simulator(ProgramContent(tags=tags, aois=[aoi], routines=[Routine(name="Main", language="ST", code=code, is_main=True)]))
+    s.state["auto"] = True; run(s); assert s.state["out"] and s.state["p1.run"]
+    s.state["flt"] = True; run(s); assert not s.state["out"]
+
+
+def test_function_block_with_st_body_and_inner_timer():
+    from backend.plc.ir import Param
+    fb = AOI(name="Delay_Out", parameters=[Param(name="In", usage="input"), Param(name="Q", usage="output")], locals=[Tag(name="T", data_type="TON")],
+             routines=[Routine(name="Body", language="ST", is_main=True, code="T(IN := In, PT := T#300ms);\nQ := T.Q;")])
+    c = ProgramContent(tags=[Tag(name="Go", data_type="BOOL"), Tag(name="Done", data_type="BOOL"), Tag(name="D1", data_type="Delay_Out")], aois=[fb],
+                       routines=[Routine(name="Main", language="RLL", is_main=True, code="XIC(Go)Delay_Out(D1,Go,Done);\nXIC(Go)OTE(Go);")])
+    c.routines[0].code = "Delay_Out(D1,Go,Done);"
+    s = Simulator(c); s.state["go"] = True
+    run(s, 2); assert not s.state["done"]
+    run(s, 2); assert s.state["done"] and s.state["d1.t.q"] is True        # minuterie interne conservée par instance
+    s.state["go"] = False; run(s); assert not s.state["done"]
+
+
+def test_aoi_nested_and_jsr_inside_aoi():
+    from backend.plc.ir import Param
+    inner = AOI(name="Inv", parameters=[Param(name="A", usage="input"), Param(name="B", usage="output")],
+                routines=[Routine(name="Main", language="RLL", is_main=True, code="XIO(A)OTE(B);")])
+    outer = AOI(name="Wrap", parameters=[Param(name="X", usage="input"), Param(name="Y", usage="output")], locals=[Tag(name="I", data_type="Inv")],
+                routines=[Routine(name="Main", language="RLL", is_main=True, code="JSR(Sub);"),
+                          Routine(name="Sub", language="RLL", code="Inv(I,X,Y);")])
+    c = ProgramContent(tags=[Tag(name="In", data_type="BOOL"), Tag(name="Out", data_type="BOOL"), Tag(name="W", data_type="Wrap")], aois=[inner, outer],
+                       routines=[Routine(name="Main", language="RLL", is_main=True, code="Wrap(W,In,Out);")])
+    s = Simulator(c)
+    run(s); assert s.state["out"]            # In = 0 → inversé = 1
+    s.state["in"] = True; run(s); assert not s.state["out"]

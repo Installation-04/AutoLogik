@@ -244,8 +244,8 @@ class _Continue(Exception):
 
 
 class Interp:
-    def __init__(self, sim, ctx):
-        self.sim, self.ctx, self.steps = sim, ctx, 0
+    def __init__(self, sim, ctx, depth: int = 0):
+        self.sim, self.ctx, self.steps, self.depth = sim, ctx, 0, depth
 
     # ── valeurs ──
     def val(self, e):
@@ -411,15 +411,41 @@ class Interp:
         elif k == "call":
             self.call(s[1], s[2])
 
+    def call_user_block(self, aoi, key: str, args) -> None:
+        """Appel d'une AOI / d'un bloc fonction utilisateur : entrées → exécution de sa logique → sorties."""
+        sim = self.sim
+        by_name = {p.name.lower(): p for p in aoi.parameters}
+        ins_order = [p for p in aoi.parameters if p.usage in ("input", "inout")]
+        ins: dict[str, object] = {}
+        outs: list[tuple[str, str]] = []
+        pos = 0
+        for an, mode, e in args:
+            if an is None:
+                an = ins_order[pos].name if pos < len(ins_order) else ""; pos += 1
+            if an.lower() not in by_name:
+                sim._warn(f"st-aoi-arg:{aoi.name}:{an}", f"« {aoi.name} » n'a pas de paramètre « {an} » : ignoré.")
+                continue
+            if mode == "=>":
+                outs.append((by_name[an.lower()].name, e[1] if e[0] == "var" else ""))
+            else:
+                ins[by_name[an.lower()].name] = self.val(e)
+        sim.call_aoi(aoi, key, ins, self.depth)
+        for pname, target in outs:
+            if target:
+                sim._set(target, sim.state.get(f"{key}.{pname.lower()}", 0), self.ctx)
+
     # ── blocs fonctionnels ──
     def call(self, inst: str, args):
         sim, ctx = self.sim, self.ctx
         name = inst.replace('"', "")
         key = sim._key(name, ctx)
-        base = re.split(r"[.\[]", key)[0]
-        typ = re.sub(r"\[.*\]$", "", sim.types.get(base, "")).upper()
+        typ = sim.type_of(name, self.ctx)
         for alias in ("IEC_TIMER", "TON_TIME", "IEC_SCOUNTER", "IEC_COUNTER"):
             typ = typ.replace(alias, "")
+        aoi = sim.aois.get(typ.lower()) or sim.aois.get(name.lower())
+        if aoi is not None and typ not in _FB_ARGS:
+            self.call_user_block(aoi, key, args)
+            return
         if typ not in _FB_ARGS:
             names = {a[0].upper() for a in args if a[0]}
             typ = "TON" if {"IN", "PT"} <= names else "CTU" if {"CU", "PV"} <= names else typ
@@ -504,17 +530,17 @@ class Interp:
                 sim._set(target, st.get(f"{key}.{member}", 0), ctx)
 
 
-def run_routine(sim, routine, ctx, cache_key: str) -> None:
+def run_code(sim, name: str, code: str, ctx, cache_key: str, depth: int = 0) -> None:
     if cache_key not in sim._parsed:
         try:
-            sim._parsed[cache_key] = parse(routine.code)
+            sim._parsed[cache_key] = parse(code)
         except StError as exc:
             sim._parsed[cache_key] = None
-            sim._warn(f"st-parse:{cache_key}", f"Routine « {routine.name} » (ST) non simulée : {exc}.")
+            sim._warn(f"st-parse:{cache_key}", f"Routine « {name} » non simulée : {exc}.")
     prog = sim._parsed[cache_key]
     if prog is None:
         return
     try:
-        Interp(sim, ctx).run(prog)
+        Interp(sim, ctx, depth).run(prog)
     except (_Return, _Exit, _Continue):
         pass

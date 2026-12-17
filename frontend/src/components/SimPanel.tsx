@@ -90,7 +90,7 @@ export default function SimPanel({ tags, routines, aois, routine }: { tags: Tag[
       {error && <p className="border-b border-line bg-err/10 px-4 py-1.5 text-xs text-err">{error}</p>}
       {out?.warnings.map((w, i) => <p key={i} className="border-b border-line bg-warn/10 px-4 py-1 text-xs text-muted">⚠ {w}</p>)}
       <div className="grid min-h-0 flex-1 lg:grid-cols-[3fr_minmax(240px,2fr)]">
-        <div className="min-h-0 overflow-auto">{rungs ? <Ladder rungs={rungs} /> : <p className="p-6 text-center text-sm text-muted">{"Routine "}{routines.find((r) => r.name === routine)?.language === "ST" ? "en texte structuré : elle est simulée, suis les valeurs des tags à droite." : "FBD : elle n'est pas simulée."}</p>}</div>
+        <div className="min-h-0 overflow-auto">{rungs ? <Ladder rungs={rungs} /> : <p className="p-6 text-center text-sm text-muted">{"Routine "}{"simulée (texte structuré ou FBD) : suis les valeurs des tags et des instances à droite."}</p>}</div>
         <div className="min-h-0 overflow-auto border-l border-line">
           <table className="w-full text-[12px]">
             <tbody>
