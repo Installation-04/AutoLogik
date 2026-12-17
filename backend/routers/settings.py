@@ -8,7 +8,7 @@ from backend.models import Setting
 
 router = APIRouter()
 DEFAULTS = {"ai_provider": "ollama", "ai_base_url": "", "ai_api_key": "", "ai_model": "", "ai_conventions": "",
-            "rockwell_revision": "32.00", "controller_name": "Controller"}
+            "rockwell_revision": "32.00", "controller_name": "Controller", "update_check": "on"}
 SECRET = {"ai_api_key"}
 
 

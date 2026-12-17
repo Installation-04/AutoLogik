@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from backend import backup, config
 from backend.database import init_db
 from backend.plc.ir import VENDORS
-from backend.routers import ai, backups, exchange, library, references, settings, tools, versions
+from backend.routers import ai, backups, exchange, library, references, settings, tools, update, versions
 
 log = logging.getLogger("autologik")
 
@@ -44,6 +44,7 @@ app.include_router(tools.router, prefix="/api", tags=["outils"])
 app.include_router(ai.router, prefix="/api", tags=["ia"])
 app.include_router(settings.router, prefix="/api/settings", tags=["paramètres"])
 app.include_router(backups.router, prefix="/api/backups", tags=["sauvegardes"])
+app.include_router(update.router, prefix="/api/update", tags=["mise à jour"])
 
 
 @app.get("/health")

@@ -27,8 +27,9 @@ export interface ExportTarget { id: string; label: string; hint: string; vendors
 export interface Backup { name: string; size: number; created: string; kind: "manual" | "auto" | "pre-restore" }
 export interface Settings {
   ai_provider: string; ai_base_url: string; ai_model: string; ai_conventions: string;
-  rockwell_revision: string; controller_name: string; has_api_key: boolean;
+  rockwell_revision: string; controller_name: string; update_check: string; has_api_key: boolean;
 }
+export interface UpdateInfo { current: string; latest: string; notes: string; page: string; published: string; available: boolean; can_install: boolean; releases_url: string }
 export interface Preset { label: string; base_url: string; needs_key: boolean }
 
 export const VENDOR_LABEL: Record<Vendor, string> = { rockwell: "Rockwell", siemens: "Siemens", schneider: "Schneider" };

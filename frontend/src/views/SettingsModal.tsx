@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Cpu, Database, Download, FileCog, Info, RefreshCw, RotateCcw, Trash2, Upload } from "lucide-react";
 import { api, download } from "../api";
-import type { Backup, Preset, Settings } from "../types";
+import type { Backup, Preset, Settings, UpdateInfo } from "../types";
 import { Modal, Spinner, useConfirm, useToast } from "../components/ui";
+import { UpdatePanel } from "./Update";
 
 type TabId = "ai" | "export" | "backup" | "about";
 
-export default function SettingsModal({ onClose, onRestored }: { onClose: () => void; onRestored: () => void }) {
-  const [tab, setTab] = useState<TabId>("ai");
+export default function SettingsModal({ onClose, onRestored, initialTab = "ai", update = null }: { onClose: () => void; onRestored: () => void; initialTab?: TabId; update?: UpdateInfo | null }) {
+  const [tab, setTab] = useState<TabId>(initialTab);
   const tabs = [{ id: "ai", label: "Intelligence artificielle", icon: Cpu }, { id: "export", label: "Export", icon: FileCog }, { id: "backup", label: "Sauvegardes", icon: Database }, { id: "about", label: "À propos", icon: Info }] as const;
   return (
     <Modal title="Réglages" onClose={onClose} width="max-w-3xl">
@@ -18,7 +19,7 @@ export default function SettingsModal({ onClose, onRestored }: { onClose: () => 
           ))}
         </nav>
         <div className="min-h-[420px] min-w-0 flex-1">
-          {tab === "ai" && <AITab />}{tab === "export" && <ExportTab />}{tab === "backup" && <BackupTab onRestored={onRestored} />}{tab === "about" && <About />}
+          {tab === "ai" && <AITab />}{tab === "export" && <ExportTab />}{tab === "backup" && <BackupTab onRestored={onRestored} />}{tab === "about" && <About update={update} />}
         </div>
       </div>
     </Modal>
@@ -151,13 +152,15 @@ function BackupTab({ onRestored }: { onRestored: () => void }) {
   );
 }
 
-function About() {
+function About({ update }: { update: UpdateInfo | null }) {
   const [m, setM] = useState<{ version: string; data_dir: string } | null>(null);
   useEffect(() => { api.get<{ version: string; data_dir: string }>("/api/meta").then(setM); }, []);
+  const { s, setS } = useSettings();
   return (
     <div className="space-y-3 text-[13px] leading-relaxed">
       <p className="text-lg font-semibold">AutoLogik <span className="font-mono text-sm text-muted">v{m?.version}</span></p>
       <p className="text-muted">Programmation d'automates assistée par IA : Rockwell (L5X), Siemens (SCL), Schneider (PLCopen XML).</p>
+      <UpdatePanel s={s} setS={setS} known={update} />
       <p><span className="text-muted">Dossier de données :</span> <span className="break-all font-mono text-xs">{m?.data_dir}</span></p>
       <p className="rounded-lg border border-warn/40 bg-warn/10 px-3 py-2 text-xs">Le code généré par l'IA doit toujours être relu, simulé et testé par une personne qualifiée avant mise en service. Cet outil ne remplace pas les logiciels des fabricants ni les validations de sécurité fonctionnelle.</p>
     </div>
