@@ -3,6 +3,7 @@ import { Pin, Play, Pause, RotateCcw, StepForward } from "lucide-react";
 import { api } from "../api";
 import type { AOI, LadderRung, Routine, Tag } from "../types";
 import Ladder from "./Ladder";
+import ScenarioPanel from "./ScenarioPanel";
 
 interface WatchRow {
   name: string; type: string; description: string; forced: boolean;
@@ -18,6 +19,7 @@ export default function SimPanel({ tags, routines, aois, routine }: { tags: Tag[
   const [error, setError] = useState("");
   const [scans, setScans] = useState(0);
   const [speed, setSpeed] = useState(100);
+  const [mode, setMode] = useState<"live" | "scenario">("live");
   const stateRef = useRef<Record<string, unknown> | null>(null);
   const busy = useRef(false);
   const pending = useRef<Record<string, Val>>({});
@@ -69,6 +71,12 @@ export default function SimPanel({ tags, routines, aois, routine }: { tags: Tag[
 
   return (
     <div className="flex h-full flex-col">
+      <div className="flex gap-1 border-b border-line bg-panel px-3 pt-2 text-xs">
+        {(["live", "scenario"] as const).map((m) => (
+          <button key={m} onClick={() => { setMode(m); setRunning(false); }} className={`rounded-t-md px-3 py-1.5 ${mode === m ? "bg-bg font-medium text-ink" : "text-muted hover:text-ink"}`}>{m === "live" ? "Interactif" : "Scénario de test"}</button>
+        ))}
+      </div>
+      {mode === "scenario" ? <ScenarioPanel tags={tags} routines={routines} aois={aois} /> : (<>
       <div className="flex flex-wrap items-center gap-2 border-b border-line bg-panel px-4 py-2 text-xs">
         <button className={`btn !py-1 ${running ? "" : "btn-primary"}`} onClick={() => setRunning((x) => !x)}>{running ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Exécuter</>}</button>
         <button className="btn !py-1" onClick={() => { setRunning(false); step(1); }} title="Un balayage"><StepForward size={13} /> Pas</button>
@@ -107,6 +115,7 @@ export default function SimPanel({ tags, routines, aois, routine }: { tags: Tag[
           </table>
         </div>
       </div>
+      </>)}
     </div>
   );
 }

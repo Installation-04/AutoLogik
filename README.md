@@ -114,6 +114,10 @@ Force inputs, watch the power flow turn green, and see timers and counters advan
 
 ![Ladder simulator](docs/screenshots/14-simulator.png)
 
+**Test scenarios**: write `set` / `wait` / `expect` steps, run them against your ladder, and get pass/fail per check plus a timing diagram.
+
+![Test scenario with timing diagram](docs/screenshots/15-scenario.png)
+
 ### Version history and I/O list import
 
 | Version history | I/O list import |

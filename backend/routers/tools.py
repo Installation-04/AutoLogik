@@ -55,3 +55,16 @@ def simulate(data: SimIn):
     if data.scans == 0:
         sim.scan(0)
     return {"state": sim.state, "trace": sim.trace(), "watch": sim.watch(), "warnings": sim.warnings}
+
+
+class ScenarioIn(BaseModel):
+    content: ProgramContent
+    script: str = Field(max_length=20000)
+    step_ms: int = Field(default=50, ge=1, le=1000)
+
+
+@router.post("/simulate/scenario")
+def simulate_scenario(data: ScenarioIn):
+    """Rejoue un scénario (set / wait / expect) sur le ladder et renvoie réussites, échecs et chronogramme."""
+    from backend.plc import scenario
+    return scenario.run(data.content, data.script, data.step_ms)

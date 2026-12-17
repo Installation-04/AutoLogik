@@ -74,3 +74,15 @@ def test_api(client):
     assert d["state"]["o"] is True and d["trace"]["Main"][0]["tree"]["pout"] is True
     r2 = client.post("/api/simulate", json={**body, "state": d["state"], "set": {"i": False}})
     assert r2.json()["state"]["o"] is False
+
+
+def test_scenario(client):
+    content = {"tags": [{"name": "Start", "data_type": "BOOL"}, {"name": "Run", "data_type": "BOOL"}, {"name": "T1", "data_type": "TIMER", "initial": "1000"}, {"name": "Out", "data_type": "BOOL"}],
+               "routines": [{"name": "Main", "language": "RLL", "is_main": True,
+                             "code": "[XIC(Start),XIC(Run)]OTE(Run);\nXIC(Run)TON(T1,?,?);\nXIC(T1.DN)OTE(Out);"}]}
+    script = "expect Out 0\nset Start 1\nwait 100\nset Start 0\nexpect Run 1\nexpect Out 0\nwait 1200\nexpect Out 1\nexpect Out 0\nbogus"
+    d = client.post("/api/simulate/scenario", json={"content": content, "script": script}).json()
+    ok = [r["ok"] for r in d["results"]]
+    assert ok == [True] * 8 + [False, False]   # 9e = expect Out 0 raté, 10e = commande inconnue
+    assert d["passed"] == 4 and d["failed"] == 2 and d["duration_ms"] == 1300
+    assert any(v for _, v in d["signals"]["Out"])

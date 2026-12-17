@@ -30,3 +30,4 @@ The simulator (Logic tab → **Simulate**) runs a simplified scan model of the n
 - Time advances by a fixed step per scan (10 ms to 1 s); there is no task scheduling, prescan, fault handling or real I/O.
 - `CTD` semantics are approximate. Timer/counter behaviour follows the usual description of Logix instructions, not a test against a real controller.
 - Use it to check the logic you wrote; do not rely on it to validate a machine's safety behaviour.
+- Test scenarios (`set`, `wait`, `expect`, `force`, `unforce`, `reset`) run on the same model, so they share these limits. A passing scenario shows the logic matches what you wrote, not that the machine behaves safely.
