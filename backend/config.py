@@ -3,7 +3,7 @@ import os
 import sys
 from pathlib import Path
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 def data_dir() -> Path:

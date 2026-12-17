@@ -1,0 +1,23 @@
+# Formats and compatibility
+
+The formats are written from public documentation: [Rockwell Import/Export](https://www.rockwellautomation.com/en-ie/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export.html), [Rockwell CSV record format](https://www.rockwellautomation.com/en-id/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export/csv-record-format.html), [PLCopen TC6 XML v2.01](https://www.plcopen.org/system/files/downloads/tc6_xml_v201_technical_doc.pdf) and [PLCopen import in Machine Expert](https://product-help.schneider-electric.com/Machine%20Expert/V2.2/en/SoMMenu/SoMMenu/D-SE-0083973.html).
+
+**No generated file has been imported into the real vendor software yet** (Studio 5000, TIA Portal and Machine Expert were not available for automated tests). Please import into a test project first.
+
+## To confirm on your machine
+
+- **L5X:** program-level structure (`Program / Tags / Routines`), add-on instruction definitions and FBD sheets (`IRef`, `ORef`, `Block`, `Wire`). Block pin names for FBD (for example `TONR`, `TimerEnable`) come from documentation and memory. The import may require a `SoftwareRevision` lower than or equal to your Studio 5000 version; set it per program (target version) or at export time. Third-party sources say a file exported from a newer version typically does not import into an older one; this is not confirmed by Rockwell documentation we could read.
+- **Rockwell tag CSV:** the exact header lines vary by version.
+- **SCL (TIA Portal):** import as an external source, then *Generate blocks from source*. Behaviour may differ between TIA Portal versions and between S7-1200 and S7-1500.
+- **PLCopen XML (Machine Expert):** import support depends on the version. Machine Expert V2.2 uses a new project format for POUs, but we found no statement about PLCopen XML compatibility between V2.0, V2.1 and V2.2.
+
+If an import fails, open an issue with the software version, the exact error message and a small reference export from your software.
+
+## Known limits
+
+- Ladder is exported natively for **Rockwell only**. For Siemens and Schneider it is converted to structured text, with warnings for instructions that cannot be converted (for example `ONS`).
+- Native FBD exists for Rockwell (AND, OR, XOR, NOT, ADD, SUB, MUL, DIV, comparisons, TON, TOF, CTU, CTD, edge triggers, and your AOIs) and for PLCopen. Unsupported blocks stop the Rockwell export with a clear message.
+- The L5X import does not read FBD routines yet.
+- All tags have program scope. `TIMER` and `COUNTER` tags are declared without member values except the preset.
+- The static analysis is heuristic (it reads the neutral text, it is not a compiler). A tag "never written" can be normal for a physical input or a value written by an HMI.
+- Quote analysis reads PDFs that contain text. Scanned PDFs need OCR, which is not supported.

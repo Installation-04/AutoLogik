@@ -1,114 +1,147 @@
-<div align="center">
+<p align="center">
+  <img src="docs/images/banner.png" alt="AutoLogik: AI-assisted PLC programming" width="1200">
+</p>
 
-# AutoLogik
+<h1 align="center">AutoLogik</h1>
 
-**Programmation d'automates (PLC) assistée par IA — local, simple, exportable.**
+<p align="center"><strong>AI-assisted PLC programming. Local, simple, exportable.</strong></p>
+<p align="center">Describe the machine, review the proposed tags and logic with a live preview, then export to Studio 5000, TIA Portal or Machine Expert.</p>
 
-Décris la séquence en français, l'IA propose les tags et la logique, tu valides l'aperçu ladder, tu exportes vers **Studio 5000**, **TIA Portal** ou **Machine Expert**.
+<p align="center">
+  <a href="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml/badge.svg"></a>
+  <a href="https://github.com/Installation-04/AutoLogik/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Installation-04/AutoLogik?label=version&color=f5a524"></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-f5a524"></a>
+  <img alt="Windows" src="https://img.shields.io/badge/Windows-.exe-0078D6?logo=windows&logoColor=white">
+</p>
 
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
-![SQLite](https://img.shields.io/badge/SQLite-local-003B57?logo=sqlite&logoColor=white)
-![Windows](https://img.shields.io/badge/Windows-.exe-0078D6?logo=windows&logoColor=white)
+<p align="center"><strong>English</strong> · <a href="README.fr.md">Français</a></p>
 
-![Aperçu ladder](docs/screenshots/06-apercu-ia.png)
+<p align="center">
+  <a href="#install-autologik"><strong>Install AutoLogik</strong></a> ·
+  <a href="#screenshots">Explore the app</a> ·
+  <a href="docs/compatibility.md">Formats and compatibility</a> ·
+  <a href="https://github.com/Installation-04/AutoLogik/releases">Downloads</a>
+</p>
 
-</div>
+AutoLogik is a desktop tool for controls technicians. An AI model (a hosted API or a local model) drafts tags and logic in **ladder, FBD or structured text**; you check the graphical preview, run the built-in validation, and export files for **Rockwell, Siemens or Schneider** software. Everything is stored in a local database on your computer, with backup and restore.
 
-> ⚠️ **Sécurité** : le code généré par IA doit toujours être relu, simulé et testé par une personne qualifiée avant toute mise en service. AutoLogik ne remplace ni les logiciels des fabricants, ni la validation de sécurité fonctionnelle.
+> [!NOTE]
+> **Pre-release software.** The exported files are written from the vendors' public documentation and **have not yet been imported into the real vendor software** (Studio 5000, TIA Portal, Machine Expert). Always import into a test project first. Generated logic must be reviewed, simulated and tested by a qualified person before any commissioning. See [Formats and compatibility](docs/compatibility.md).
 
-## Fonctionnalités
+## Install AutoLogik
 
-- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé. **Analyse** d'un programme existant (importé en L5X par exemple) : références croisées des tags, détection des tags orphelins, doubles écritures et verrouillages jamais déverrouillés, plus une revue par IA (générale, explication, sécurité, optimisation). **Devis** : téléverse un PDF (avec texte), DOCX, XLSX ou TXT, l'IA en tire l'étendue, les E/S, les questions à poser au client et des tags à ajouter. **Historique de versions** (instantanés nommés ou automatiques avant l'IA, comparaison ligne à ligne, restauration), **import d'une liste d'E/S** (CSV ou Excel : Nom, Adresse, Type, Description, DI/DO/AI/AO), **renommage d'un tag partout** (liste + code) et **documentation HTML imprimable** du programme (export → Imprimer en PDF).
-- **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
-- **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
-- **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
-- **Export** : Rockwell **L5X** (import Studio 5000) + CSV de tags, Siemens **SCL** (source externe TIA Portal), Schneider **PLCopen XML**, CSV générique, JSON natif. **Import L5X** pour reprendre un programme existant. La **version cible** (Studio 5000, TIA Portal, Machine Expert) et le modèle d'automate sont demandés à la création, modifiables dans l'en-tête, et reportés dans les exports et dans le contexte donné à l'IA.
-- **Validation statique** : noms, doublons, types, arguments d'instructions, tags non déclarés, double-bobine, blocs ST non fermés. Les erreurs bloquent l'export.
-- **Organisateur à gauche** : dossiers imbriqués, glisser-déposer, renommer, dupliquer, recherche.
-- **100 % local** : base SQLite sur ton poste, aucune télémétrie. Mets une **clé API** (OpenAI, Anthropic, Gemini, OpenRouter…) ou utilise **Ollama** / LM Studio en local : rien ne quitte alors ton ordinateur.
-- **Sauvegarde / restauration** : archive `.zip` cohérente, sauvegarde automatique quotidienne, sauvegarde de sécurité avant chaque restauration. Les clés API ne sont jamais incluses.
-- Thème sombre/clair, interface en français.
+**Windows:** download `AutoLogik.exe` from the [latest release](https://github.com/Installation-04/AutoLogik/releases/latest) and double-click it. It uses WebView2, included with current Windows 10 and 11. A new release is published automatically for each change merged to `main`.
 
-| Logique + aperçu | Tags | Validation |
-|---|---|---|
-| ![](docs/screenshots/01-logique.png) | ![](docs/screenshots/02-tags.png) | ![](docs/screenshots/03-validation.png) |
+**From source** (Windows, macOS, Linux):
 
-| Assistant IA | Export |
-|---|---|
-| ![](docs/screenshots/05-assistant.png) | ![](docs/screenshots/04-export.png) |
-
-| FBD | AOI |
-|---|---|
-| ![](docs/screenshots/08-fbd.png) | ![](docs/screenshots/09-aoi.png) |
-
-## Installation
-
-### Windows (exe)
-
-Télécharge `AutoLogik.exe` dans les [Releases](../../releases) (ou l'artefact du workflow *Build Windows*) et double-clique. Utilise WebView2 (inclus avec Windows 10/11 récents).
-
-### Depuis les sources
-
-```bash
+```sh
 pip install -r requirements.txt
 cd frontend && npm ci && npm run build && cd ..
-python -m uvicorn backend.main:app --port 8000     # puis http://localhost:8000
-# ou la fenêtre de bureau :
-pip install -r requirements-desktop.txt && python desktop.py
+python -m uvicorn backend.main:app --port 8000      # then open http://localhost:8000
 ```
 
-Construire l'exe (sous Windows) : `python build_exe.py` → `dist/AutoLogik.exe`.
+<details>
+<summary>Desktop window, building the exe, data location</summary>
 
-Données : `%APPDATA%\AutoLogik` (Windows) ou `~/.local/share/autologik`, modifiable avec `AUTOLOGIK_DATA_DIR`.
+```sh
+pip install -r requirements-desktop.txt && python desktop.py   # native window
+python build_exe.py                                            # Windows: dist/AutoLogik.exe
+```
 
-## Fabricants et formats
+Data lives in `%APPDATA%\AutoLogik` on Windows and `~/.local/share/autologik` elsewhere. Override with the `AUTOLOGIK_DATA_DIR` environment variable. There is no telemetry.
 
-| Fabricant | Logiciel | Export | Langages générés |
-|---|---|---|---|
-| Rockwell / Allen-Bradley | Studio 5000 | `.L5X` (programme ou AOI seule), CSV de tags | Ladder (RLL), FBD, ST, AOI |
-| Siemens | TIA Portal | `.scl` (source externe, AOI → FB) | SCL (ladder et FBD convertis) |
-| Schneider Electric | Machine Expert | PLCopen XML (TC6 v2.01) | ST, FBD natif, FB (ladder converti en ST) |
+</details>
 
-### Ce qui est validé… et ce qui ne l'est pas
+Then open **Settings → AI**, paste an API key (OpenAI, Anthropic, Gemini, OpenRouter...) or point it at a local **Ollama** / LM Studio server. With a local model nothing leaves your computer.
 
-Les formats sont écrits d'après la documentation publique ([Rockwell – Import/Export](https://www.rockwellautomation.com/en-ie/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export.html), [format CSV](https://www.rockwellautomation.com/en-id/docs/studio-5000-logix-designer/38-00/contents-ditamap/studio-5000-logix-designer/import-and-export/csv-record-format.html), [PLCopen TC6](https://www.plcopen.org/system/files/downloads/tc6_xml_v201_technical_doc.pdf), [import PLCopen dans Machine Expert](https://product-help.schneider-electric.com/Machine%20Expert/V2.2/en/SoMMenu/SoMMenu/D-SE-0083973.html)). **Aucun fichier généré n'a encore été importé dans les logiciels réels** (Studio 5000, TIA Portal et Machine Expert n'étaient pas disponibles pour les tests automatisés). Points à confirmer sur ton poste :
+## What you can do
 
-- L5X : structure `Program/Tags/Routines` ; l'import peut exiger une révision ≤ à celle de ton Studio 5000 (réglable).
-- CSV Rockwell : l'en-tête exact varie selon la version.
-- SCL et PLCopen : l'import dépend de la version du logiciel.
-
-👉 Si un import échoue, ouvre une *issue* avec le message d'erreur et un export de référence (L5X / CSV) : le générateur sera aligné dessus.
-
-Limites actuelles : le ladder n'est exporté nativement que pour Rockwell (Siemens/Schneider : converti en texte structuré, avec avertissements pour les instructions non convertibles, ex. `ONS`) ; le FBD natif existe pour Rockwell (blocs AND/OR/XOR/NOT/ADD/SUB/MUL/DIV/comparaisons/TON/TOF/CTU et AOI) et PLCopen ; l'import L5X ne relit pas le FBD ; tous les tags sont à portée programme, les types TIMER/COUNTER sont déclarés sans valeurs membres sauf préréglage.
-
-## Fournisseurs d'IA
-
-| Fournisseur | Notes |
+| For your project | In AutoLogik |
 |---|---|
-| Ollama | local, `http://localhost:11434`, ex. `ollama pull qwen2.5-coder` |
-| OpenAI / Gemini / OpenRouter | clé API, API compatible OpenAI |
-| Anthropic | clé API, `/v1/messages` |
-| Compatible OpenAI | LM Studio, vLLM, serveur maison |
+| Draft a program | Describe the machine in plain language. The assistant proposes tags and routines; nothing is written until you click *Apply*, and it can be undone. Generate a **whole program**, **one routine** or **one AOI**, merged into what you already have. |
+| Read an existing program | Import an `.L5X`. The **Analysis** tab builds a tag cross-reference, flags orphan tags, double writers and latches that are never unlatched, and can run an AI review (general, explain, safety, optimization). |
+| Start from a quote | Upload a **PDF** (with text), DOCX, XLSX or TXT. The assistant extracts the scope, an I/O estimate, the questions to ask the customer, and proposes tags to add. |
+| Write logic | **Ladder**, **FBD** and **ST** editors with syntax colouring and a **live graphical preview**. |
+| Reuse logic | Build your own **AOIs / function blocks** (parameters, locals, logic in ladder, FBD or ST), call them from routines, export one alone as `.L5X`. |
+| Manage tags | Editable tag list, **import an I/O list** from CSV or Excel, **rename a tag everywhere** (list and code), CSV export. |
+| Stay safe | Static validation (names, duplicates, types, instruction arguments, undeclared tags, double coils, unclosed ST blocks). Errors block the export. **Version history** with line-by-line comparison and restore; automatic snapshots before AI changes. |
+| Deliver | Export **L5X**, **SCL**, **PLCopen XML**, tag CSVs, JSON, or a **printable HTML documentation** (print it to PDF). |
+| Keep control | Local SQLite database, folders with drag and drop, daily automatic backup, one-click restore. API keys are never included in backups. |
 
-L'IA produit une représentation intermédiaire (JSON : tags + routines) ; ce sont des exporteurs déterministes qui écrivent le XML/SCL, ce qui est bien plus fiable que de demander au modèle d'écrire du XML de fabricant. Une proposition invalide est corrigée automatiquement (jusqu'à 2 essais). La clé API est stockée dans la base locale (non chiffrée) et exclue des sauvegardes.
+The target **software version** (Studio 5000, TIA Portal, Machine Expert) and the controller model are asked when you create a program. They are written into the exports and given to the AI as context.
 
-## Architecture
+## Supported vendors
 
-```
-backend/   FastAPI + SQLAlchemy (SQLite WAL)
-  plc/     IR, ladder, validation, exporteurs (rockwell, siemens, schneider)
-  ai/      fournisseurs + génération (prompt, réparation)
-frontend/  React + Vite + Tailwind (servi par l'API)
-desktop.py lanceur de fenêtre ; build_exe.py → PyInstaller
-```
+| Vendor | Software | Export | Languages |
+|---|---|---|---|
+| Rockwell / Allen-Bradley | Studio 5000 | `.L5X` (program or single AOI), tag CSV | Ladder, FBD, ST, AOI |
+| Siemens | TIA Portal | `.scl` external source (AOI becomes FB) | SCL (ladder and FBD converted) |
+| Schneider Electric | Machine Expert | PLCopen XML (TC6 v2.01) | ST, native FBD, FB (ladder converted to ST) |
 
-Tests : `pip install -r requirements-dev.txt && python -m pytest` (53 tests).
+## Screenshots
 
-## Feuille de route
+### Logic with a live preview
 
-- Validation des formats avec de vrais exports (L5X, CSV, TIA, Machine Expert)
-- Ladder natif pour Siemens (LAD) et Schneider (LD) ; import FBD
-- Chiffrement de la clé API (DPAPI / trousseau Windows)
-- Types de données utilisateur (UDT) et portée contrôleur
+Edit ladder, FBD or ST and see the rungs or blocks drawn next to the code. Validation runs as you type.
+
+![Logic editor with ladder preview](docs/screenshots/01-logique.png)
+
+### AI assistant
+
+Pick the scope (whole program, one routine, one AOI), describe what you need, review the proposal and its validation issues, then apply it.
+
+![AI assistant](docs/screenshots/05-assistant.png)
+
+| FBD | Your own AOI |
+|---|---|
+| ![FBD sheet](docs/screenshots/08-fbd.png) | ![AOI editor](docs/screenshots/09-aoi.png) |
+
+### Analyse an existing program
+
+Cross-references, findings and an optional AI review, so you can understand a program you did not write.
+
+![Analysis tab](docs/screenshots/10-analysis.png)
+
+### Start from a customer quote
+
+Upload the document, get a summary of the scope, questions for the customer and a proposed tag list.
+
+![Quote analysis](docs/screenshots/11-quote.png)
+
+### Version history and I/O list import
+
+| Version history | I/O list import |
+|---|---|
+| ![Version history with diff](docs/screenshots/12-versions.png) | ![I/O list import preview](docs/screenshots/13-io-import.png) |
+
+### Tags, validation and export
+
+| Tags | Validation | Export |
+|---|---|---|
+| ![Tags](docs/screenshots/02-tags.png) | ![Validation](docs/screenshots/03-validation.png) | ![Export](docs/screenshots/04-export.png) |
+
+The interface is currently in French.
+
+## AI providers
+
+| Provider | Notes |
+|---|---|
+| Ollama | Local, `http://localhost:11434`, for example `ollama pull qwen2.5-coder` |
+| OpenAI / Gemini / OpenRouter | API key, OpenAI-compatible API |
+| Anthropic | API key, `/v1/messages` |
+| OpenAI-compatible | LM Studio, vLLM, your own server |
+
+The model produces a neutral JSON representation (tags, routines, AOIs). **Deterministic exporters** write the vendor files, which is far more reliable than asking a model to write proprietary XML. An invalid proposal is repaired automatically (up to two attempts). The API key is stored unencrypted in the local database and excluded from backups.
+
+## Documentation and contributing
+
+- **Formats and compatibility:** [what is validated, what is not, known limits](docs/compatibility.md)
+- **Contribute:** [CONTRIBUTING.md](CONTRIBUTING.md). Reports of failed imports with a reference export are the most valuable.
+- **Security:** [SECURITY.md](SECURITY.md)
+- **Architecture:** `backend/` (FastAPI, SQLAlchemy on SQLite), `backend/plc/` (representation, parsers, validation, analysis, exporters), `backend/ai/` (providers, generation, review), `frontend/` (React, Vite, Tailwind), `desktop.py` and `build_exe.py` (window and PyInstaller exe). Tests: `pip install -r requirements-dev.txt && python -m pytest`.
+
+Roadmap: validate the formats with real exports, native ladder for Siemens (LAD) and Schneider (LD), FBD import from L5X, API-key encryption with the Windows keychain, user-defined types and controller-scope tags.
+
+## License
+
+[MIT](LICENSE). AutoLogik is not a substitute for the vendors' software or for a functional-safety validation; it comes with no warranty.
