@@ -10,7 +10,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 
 [![CI](https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml/badge.svg)](https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/release/Installation-04/AutoLogik?label=version&color=f5a524)](https://github.com/Installation-04/AutoLogik/releases/latest)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-f5a524)](LICENSE)
+[![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-f5a524)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
@@ -155,4 +155,4 @@ Tests : `pip install -r requirements-dev.txt && python -m pytest` (voir [CONTRIB
 
 ## Licence
 
-[MIT](LICENSE). AutoLogik ne remplace ni les logiciels des fabricants ni une validation de sécurité fonctionnelle ; aucune garantie.
+[GNU AGPL-3.0](LICENSE) (copyright 2026 AutoLogik contributors). Tu peux utiliser, étudier et modifier AutoLogik, mais toute copie ou version modifiée que tu distribues, ou que tu offres à des utilisateurs par le réseau, doit rester sous la même licence avec son code source complet. Les versions publiées avant ce changement (v3.0.0 à v3.1.x) l'ont été sous licence MIT et restent disponibles sous celle-ci pour ceux qui les ont reçues. AutoLogik ne remplace ni les logiciels des fabricants ni une validation de sécurité fonctionnelle ; aucune garantie.

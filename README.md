@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Installation-04/AutoLogik/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Installation-04/AutoLogik?label=version&color=f5a524"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-f5a524"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-f5a524"></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-.exe-0078D6?logo=windows&logoColor=white">
 </p>
 
@@ -170,4 +170,4 @@ Roadmap: validate the formats with real exports, native ladder for Siemens (LAD)
 
 ## License
 
-[MIT](LICENSE). AutoLogik is not a substitute for the vendors' software or for a functional-safety validation; it comes with no warranty.
+[GNU AGPL-3.0](LICENSE) (copyright 2026 AutoLogik contributors). You are free to use, study and modify AutoLogik, but any copy or modified version you distribute, or offer to users over a network, must stay under the same license with its complete source code available. Versions published before this change (v3.0.0 to v3.1.x) were released under the MIT license and remain available under it for those who received them. AutoLogik is not a substitute for the vendors' software or for a functional-safety validation; it comes with no warranty.
