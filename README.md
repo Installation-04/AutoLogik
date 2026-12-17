@@ -108,6 +108,12 @@ Upload the document, get a summary of the scope, questions for the customer and 
 
 ![Quote analysis](docs/screenshots/11-quote.png)
 
+### Manual edits after the AI
+
+Not happy with what the AI produced? Everything stays editable: the code editor, tags, AOI parameters, and in the ladder preview each rung can be moved, edited (with its comment), deleted, or added with the buttons on its header. The preview updates immediately; AI proposals can be undone.
+
+![Manual rung editing](docs/screenshots/16-manual-edit.png)
+
 ### Ladder simulator
 
 Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).

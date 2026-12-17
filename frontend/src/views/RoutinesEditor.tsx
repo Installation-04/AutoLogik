@@ -107,7 +107,7 @@ export default function RoutinesEditor({ vendor, routines, aois, onChange, onAsk
             <div className="sticky top-0 z-10 border-b border-line bg-panel/90 px-4 py-2 text-xs font-medium text-muted backdrop-blur">
               {r.language === "RLL" ? `Aperçu ladder · ${rungs.length} échelon${rungs.length > 1 ? "s" : ""}` : `Aperçu FBD · ${graph?.networks.length ?? 0} réseau${(graph?.networks.length ?? 0) > 1 ? "x" : ""}`}
             </div>
-            {r.language === "RLL" ? <Ladder rungs={rungs} /> : <Fbd graph={graph} />}
+            {r.language === "RLL" ? <Ladder rungs={rungs} onEdit={(rs) => update(idx, { code: rs.map((x) => (x.comment ? x.comment.split("\n").map((l) => `// ${l}`).join("\n") + "\n" : "") + x.text).join("\n") })} /> : <Fbd graph={graph} />}
           </div>
         )}
       </div>
