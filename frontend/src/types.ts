@@ -12,7 +12,7 @@ export interface Issue { level: "error" | "warning" | "info"; where: string; mes
 export interface Proposal { program: Content; issues: Issue[]; repaired: boolean }
 export interface ChatMsg { role: "user" | "assistant"; content: string; proposal?: Proposal; applied?: boolean; error?: boolean }
 
-export interface ProgramMeta { id: string; folder_id: string | null; name: string; vendor: Vendor; description: string; plc_model: string; plc_version: string; updated_at: string }
+export interface ProgramMeta { id: string; folder_id: string | null; name: string; vendor: Vendor; description: string; plc_model: string; plc_version: string; format_ref?: string; updated_at: string }
 export interface Program extends ProgramMeta { spec: string; content: Content; chat: ChatMsg[] }
 export interface Folder { id: string; parent_id: string | null; name: string }
 
@@ -69,3 +69,7 @@ export interface ProgramDiff {
   aois: { name: string; status: "added" | "removed" | "changed"; parameters_changed?: boolean; locals_changed?: boolean; routines?: RoutineDiff[] }[];
 }
 export interface IoImport { tags: Tag[]; skipped: number; warnings: string[] }
+
+export interface FormatRef { id: string; vendor: Vendor; name: string; kind: string; filename: string; created_at: string; software_revision: string; schema_revision: string; elements: number;
+  meta?: Record<string, unknown>; samples?: Record<string, string> }
+export interface RefCompare { available: boolean; note?: string; items: { level: "warn" | "info"; path: string; text: string }[]; warnings?: number; infos?: number }

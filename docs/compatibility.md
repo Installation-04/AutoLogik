@@ -31,3 +31,7 @@ The simulator (Logic tab → **Simulate**) runs a simplified scan model of the n
 - `CTD` semantics are approximate. Timer/counter behaviour follows the usual description of Logix instructions, not a test against a real controller.
 - Use it to check the logic you wrote; do not rely on it to validate a machine's safety behaviour.
 - Test scenarios (`set`, `wait`, `expect`, `force`, `unforce`, `reset`) run on the same model, so they share these limits. A passing scenario shows the logic matches what you wrote, not that the machine behaves safely.
+
+## Format references
+
+A reference is the analysis of a real file you export from your software version. What it changes: for L5X exports, `SchemaRevision`, `SoftwareRevision` and `ExportOptions` are taken from it; the comparison lists attributes and elements that differ from the reference; the AI receives a short summary. What it does **not** do: it does not rewrite the exporter's structure for each version, and the comparison only knows what your (usually small) reference file contains, so an "absent from reference" item is informational. The reference-matching code was tested with a hand-written sample file, not with real exports from every software version.

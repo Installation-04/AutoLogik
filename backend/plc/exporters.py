@@ -29,6 +29,16 @@ class Target:
     build: Callable[..., str]
 
 
+def _root(o: dict) -> dict:
+    ro = o.get("root_overrides") or {}
+    out = {}
+    if ro.get("SchemaRevision"):
+        out["schema"] = ro["SchemaRevision"]
+    if ro.get("ExportOptions"):
+        out["export_options"] = ro["ExportOptions"]
+    return out
+
+
 def _aoi_export(content: ProgramContent, o: dict) -> str:
     if not content.aois:
         raise ValueError("Ce programme ne contient aucune AOI.")
@@ -36,7 +46,7 @@ def _aoi_export(content: ProgramContent, o: dict) -> str:
     a = next((x for x in content.aois if x.name.lower() == name), content.aois[0] if not name else None)
     if a is None:
         raise ValueError(f"AOI « {o.get('aoi')} » introuvable.")
-    return rockwell.to_aoi_l5x(a, o.get("revision", "32.00"), o.get("controller", "Controller"))
+    return rockwell.to_aoi_l5x(a, o.get("revision", "32.00"), o.get("controller", "Controller"), **_root(o))
 
 
 def _target_text(o: dict) -> str:
@@ -64,7 +74,7 @@ def _doc(n: str, c: ProgramContent, **o) -> str:
 
 TARGETS: dict[str, Target] = {t.id: t for t in [
     Target("l5x", "Programme Studio 5000 (.L5X)", "Studio 5000 : clic droit sur Programs → Add → Import Program…", "L5X", "application/xml", ("rockwell",),
-           lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"))),
+           lambda n, c, **o: rockwell.to_l5x(n, c, o.get("revision", "32.00"), o.get("controller", "Controller"), **_root(o))),
     Target("aoi-l5x", "AOI seule (.L5X)", "Studio 5000 : clic droit sur Add-On Instructions → Import Add-On Instruction… (choisis l'AOI)", "L5X", "application/xml", ("rockwell",),
            lambda n, c, **o: _aoi_export(c, o)),
     Target("rockwell-csv", "Tags Studio 5000 (.CSV)", "Studio 5000 : Tools → Import Tags…", "csv", "text/csv", ("rockwell",),

@@ -36,6 +36,7 @@ class Program(Base):
     spec: Mapped[str] = mapped_column(Text, default="")        # cahier des charges / notes
     plc_model: Mapped[str] = mapped_column(String(60), default="")    # automate cible (ex. 1756-L83E, S7-1500, M241)
     plc_version: Mapped[str] = mapped_column(String(30), default="")  # version du logiciel/firmware cible (ex. 32.00, V18)
+    format_ref: Mapped[str] = mapped_column(String(32), default="")   # référence de format choisie (voir FormatRef)
     content: Mapped[str] = mapped_column(Text, default='{"tags":[],"routines":[]}')  # JSON (voir plc/ir.py)
     chat: Mapped[str] = mapped_column(Text, default="[]")      # historique de l'assistant
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
@@ -58,4 +59,17 @@ class ProgramVersion(Base):
     label: Mapped[str] = mapped_column(String(120), default="")
     auto: Mapped[bool] = mapped_column(default=False)          # créé automatiquement (avant IA, avant restauration…)
     content: Mapped[str] = mapped_column(Text, default="{}")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class FormatRef(Base):
+    """Référence de format : analyse d'un export réel (L5X, PLCopen, SCL…) d'une version donnée du logiciel du fabricant."""
+    __tablename__ = "format_refs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=new_id)
+    vendor: Mapped[str] = mapped_column(String(20), default="rockwell")
+    name: Mapped[str] = mapped_column(String(120), default="")
+    kind: Mapped[str] = mapped_column(String(20), default="xml")      # l5x | plcopen | xml | text
+    filename: Mapped[str] = mapped_column(String(200), default="")
+    analysis: Mapped[str] = mapped_column(Text, default="{}")         # JSON produit par plc/refs.analyze
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

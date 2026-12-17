@@ -9,7 +9,7 @@ from backend import docs
 from backend.ai import generate, review
 from backend.ai.providers import AIError
 from backend.database import get_db
-from backend.models import Program
+from backend.models import FormatRef, Program
 from backend.plc import analysis
 from backend.plc.ir import ProgramContent
 from backend.routers.settings import ai_config, load
@@ -37,13 +37,17 @@ def generate_program(pid: str, data: GenerateIn, db: Session = Depends(get_db)):
     try:
         return generate.run(ai_config(db), p.vendor, current, history, data.prompt,
                             spec=data.spec if data.spec is not None else p.spec, conventions=settings["ai_conventions"], scope=data.scope, target=data.target,
-                       platform=" ".join(x for x in (p.plc_model, p.plc_version) if x.strip()))
+                       platform=_platform(p, db))
     except AIError as exc:
         raise HTTPException(502, str(exc)) from exc
 
 
-def _platform(p: Program) -> str:
-    return " ".join(x for x in (p.plc_model, p.plc_version) if x.strip())
+def _platform(p: Program, db: Session | None = None) -> str:
+    base = " ".join(x for x in (p.plc_model, p.plc_version) if x.strip())
+    r = db.get(FormatRef, p.format_ref) if db is not None and p.format_ref else None
+    if r:
+        base += "\nRéférence de format (extraite d'un fichier réel exporté par le logiciel cible ; sers-t'en pour les conventions de noms et de types, sans recopier de XML) :\n" + json.loads(r.analysis).get("summary", "")
+    return base
 
 
 class AnalyzeIn(BaseModel):
@@ -64,7 +68,7 @@ def analyze_program(pid: str, data: AnalyzeIn, db: Session = Depends(get_db)):
     out["review"] = None
     if data.ai:
         try:
-            out["review"] = review.review(ai_config(db), p.vendor, content, data.spec if data.spec is not None else p.spec, _platform(p), data.focus, out)
+            out["review"] = review.review(ai_config(db), p.vendor, content, data.spec if data.spec is not None else p.spec, _platform(p, db), data.focus, out)
         except AIError as exc:
             raise HTTPException(502, str(exc)) from exc
     return out
@@ -90,6 +94,6 @@ def analyze_quote(pid: str, data: QuoteIn, db: Session = Depends(get_db)):
     if not p:
         raise HTTPException(404, "Programme introuvable")
     try:
-        return review.analyze_quote(ai_config(db), p.vendor, data.text if data.text is not None else p.spec, _platform(p))
+        return review.analyze_quote(ai_config(db), p.vendor, data.text if data.text is not None else p.spec, _platform(p, db))
     except AIError as exc:
         raise HTTPException(502, str(exc)) from exc
