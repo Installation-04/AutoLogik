@@ -1,0 +1,98 @@
+name: Release
+
+# Publie automatiquement une release GitHub (avec AutoLogik.exe) à chaque changement de code fusionné dans main.
+#   - version : dernier tag vX.Y.Z + 1 patch ; « #minor » ou « #major » dans le message du commit (ou le choix du lancement manuel) pour monter plus haut ;
+#               si VERSION de backend/config.py est plus haute que le dernier tag, c'est elle qui est publiée.
+#   - sur une pull request qui touche ce fichier : construit et teste seulement (essai à blanc, rien n'est publié).
+on:
+  push:
+    branches: [main]
+    paths: ["backend/**", "frontend/**", "desktop.py", "build_exe.py", "requirements*.txt", ".github/workflows/release.yml"]
+  pull_request:
+    paths: [".github/workflows/release.yml"]
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Incrément de version"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Calcul de la version
+        id: ver
+        shell: bash
+        env:
+          BUMP_INPUT: ${{ github.event.inputs.bump }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          last=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1 || true)
+          base=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' backend/config.py)
+          [ -n "$base" ] || { echo "VERSION introuvable dans backend/config.py"; exit 1; }
+          if [ -z "$last" ]; then
+            next="$base"
+          else
+            cur="${last#v}"
+            IFS=. read -r MA MI PA <<< "$cur"
+            bump="${BUMP_INPUT:-patch}"
+            case "$COMMIT_MSG" in *"#major"*) bump=major ;; *"#minor"*) [ "$bump" = major ] || bump=minor ;; esac
+            case "$bump" in
+              major) next="$((MA + 1)).0.0" ;;
+              minor) next="${MA}.$((MI + 1)).0" ;;
+              *)     next="${MA}.${MI}.$((PA + 1))" ;;
+            esac
+            if [ "$(printf '%s\n%s\n' "$cur" "$base" | sort -V | tail -n1)" = "$base" ] && [ "$base" != "$cur" ]; then next="$base"; fi
+          fi
+          if git rev-parse -q --verify "refs/tags/v$next" >/dev/null; then echo "Le tag v$next existe déjà"; exit 1; fi
+          echo "Dernier tag : ${last:-aucun}  ->  prochaine version : $next"
+          echo "version=$next" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12", cache: pip, cache-dependency-path: requirements*.txt }
+
+      - name: Interface
+        run: npm ci && npm run build
+        working-directory: frontend
+
+      - name: Dépendances et tests
+        run: |
+          pip install -r requirements-desktop.txt -r requirements-dev.txt
+          python -m pytest -q
+        env: { PYTHONUTF8: "1" }
+
+      - name: Construction de l'exe
+        shell: bash
+        run: |
+          sed -i 's/^VERSION = ".*"$/VERSION = "${{ steps.ver.outputs.version }}"/' backend/config.py
+          python build_exe.py
+          cd dist && sha256sum AutoLogik.exe > AutoLogik.exe.sha256 && cat AutoLogik.exe.sha256
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AutoLogik-windows
+          path: dist/AutoLogik.exe*
+
+      - name: Publication de la release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v${{ steps.ver.outputs.version }}" dist/AutoLogik.exe dist/AutoLogik.exe.sha256 \
+            --target "$GITHUB_SHA" --title "AutoLogik v${{ steps.ver.outputs.version }}" --generate-notes
