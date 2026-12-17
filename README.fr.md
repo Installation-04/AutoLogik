@@ -10,7 +10,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 
 [![CI](https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml/badge.svg)](https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/github/v/release/Installation-04/AutoLogik?label=version&color=f5a524)](https://github.com/Installation-04/AutoLogik/releases/latest)
-[![Licence MIT](https://img.shields.io/badge/licence-MIT-f5a524)](LICENSE)
+[![Licence AGPL-3.0](https://img.shields.io/badge/licence-AGPL--3.0-f5a524)](LICENSE)
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
@@ -30,7 +30,7 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 
 ## Fonctionnalités
 
-- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé. **Analyse** d'un programme existant (importé en L5X par exemple) : références croisées des tags, détection des tags orphelins, doubles écritures et verrouillages jamais déverrouillés, plus une revue par IA (générale, explication, sécurité, optimisation). **Devis** : téléverse un PDF (avec texte), DOCX, XLSX ou TXT, l'IA en tire l'étendue, les E/S, les questions à poser au client et des tags à ajouter. **Historique de versions** (instantanés nommés ou automatiques avant l'IA, comparaison ligne à ligne, restauration), **import d'une liste d'E/S** (CSV ou Excel : Nom, Adresse, Type, Description, DI/DO/AI/AO), **renommage d'un tag partout** (liste + code) et **documentation HTML imprimable** du programme (export → Imprimer en PDF). **Simulateur de ladder** (onglet Logique → Simuler) : le courant s'allume en vert, tu bascules ou forces des entrées, temporisateurs et compteurs avancent ; modèle de balayage simplifié, **scénarios de test** rejouables avec chronogramme ; pas un émulateur de contrôleur (voir `docs/compatibility.md`).
+- **Assistant IA** : décris la machine, reçois une proposition (tags + routines). Rien n'est écrit avant que tu cliques *Appliquer* — et c'est annulable. Tu choisis la portée : **programme complet**, **une routine** (ajoutée ou remplacée dans le programme) ou **une AOI** — le reste du programme est conservé. **Analyse** d'un programme existant (importé en L5X par exemple) : références croisées des tags, détection des tags orphelins, doubles écritures et verrouillages jamais déverrouillés, plus une revue par IA (générale, explication, sécurité, optimisation). **Devis** : téléverse un PDF (avec texte), DOCX, XLSX ou TXT, l'IA en tire l'étendue, les E/S, les questions à poser au client et des tags à ajouter. **Historique de versions** (instantanés nommés ou automatiques avant l'IA, comparaison ligne à ligne, restauration), **import d'une liste d'E/S** (CSV ou Excel : Nom, Adresse, Type, Description, DI/DO/AI/AO), **renommage d'un tag partout** (liste + code) et **documentation HTML imprimable** du programme (export → Imprimer en PDF). **Simulateur de ladder, de FBD et de texte structuré ST/SCL, avec tes propres AOI / blocs fonction** (onglet Logique → Simuler) : le courant s'allume en vert, tu bascules ou forces des entrées, temporisateurs et compteurs avancent ; modèle de balayage simplifié, **scénarios de test** rejouables avec chronogramme ; pas un émulateur de contrôleur (voir `docs/compatibility.md`).
 - **Trois langages** : **ladder**, **FBD** et **ST**, chacun avec éditeur coloré et **aperçu graphique** en direct avant l'export (ladder en texte « Logix », FBD en texte de blocs).
 - **Tes propres AOI** : crée des instructions réutilisables (paramètres, variables locales, logique en ladder / FBD / ST), appelle-les depuis tes routines, exporte-les seules en `.L5X` (Rockwell) ou comme blocs fonctionnels (Siemens FB, Schneider POU).
 - **Liste des tags** éditable (type, E/S, adresse, valeur initiale, description) et **export CSV**.
@@ -60,6 +60,10 @@ Décris la séquence en français, l'IA propose les tags et la logique, tu valid
 | Historique de versions | Import d'une liste d'E/S |
 |---|---|
 | ![](docs/screenshots/12-versions.png) | ![](docs/screenshots/13-io-import.png) |
+
+**Demande structurée** : joins un devis ou un cahier des charges (PDF, DOCX, XLSX, TXT) et clique sur la baguette : AutoLogik transforme ta demande libre, les documents, l'automate/la version cible, la portée et le programme actuel en un **brief structuré** (objectif, plateforme, portée, programme actuel, documents, contraintes, livrable, points à confirmer), lisible et modifiable avant l'envoi, sans appel à l'IA.
+
+**Références de format** : la structure exacte du fichier dépend de la version du logiciel du fabricant. Importe un petit **export réel de ta version** (L5X Studio 5000, PLCopen XML Machine Expert, source SCL TIA Portal) : AutoLogik l'analyse, reprend la révision, le schéma et les options d'export du L5X dans ses exports, te montre les **écarts** entre ce qu'il génère et ce que ton logiciel écrit, et donne le résumé à l'IA. Seule l'analyse est conservée, pas le fichier ; les écarts sont signalés (pas corrigés en silence) pour que tu les testes.
 
 Pas satisfait de ce que l'IA a produit ? Tout reste modifiable à la main : éditeur de code, tags, paramètres d'AOI et, dans l'aperçu ladder, chaque échelon peut être déplacé, modifié (avec son commentaire), supprimé ou ajouté via les boutons de son en-tête.
 
@@ -151,4 +155,4 @@ Tests : `pip install -r requirements-dev.txt && python -m pytest` (voir [CONTRIB
 
 ## Licence
 
-[MIT](LICENSE). AutoLogik ne remplace ni les logiciels des fabricants ni une validation de sécurité fonctionnelle ; aucune garantie.
+[GNU AGPL-3.0](LICENSE) (copyright 2026 AutoLogik contributors). Tu peux utiliser, étudier et modifier AutoLogik, mais toute copie ou version modifiée que tu distribues, ou que tu offres à des utilisateurs par le réseau, doit rester sous la même licence avec son code source complet. Les versions publiées avant ce changement (v3.0.0 à v3.1.x) l'ont été sous licence MIT et restent disponibles sous celle-ci pour ceux qui les ont reçues. AutoLogik ne remplace ni les logiciels des fabricants ni une validation de sécurité fonctionnelle ; aucune garantie.

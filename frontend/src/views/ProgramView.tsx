@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, History, Loader2, NotebookPen, ScanSearch, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2 } from "lucide-react";
+import { AlertTriangle, Box, Check, AlertCircle, Download, FileCode2, Info, History, Loader2, NotebookPen, ScanSearch, ShieldCheck, Sparkles, Tags as TagsIcon, Undo2, BookMarked } from "lucide-react";
 import { api } from "../api";
 import type { Content, Issue, Program, Vendor } from "../types";
 import { VENDOR_LONG, VERSION_HINTS } from "../types";
@@ -12,6 +12,7 @@ import AnalysisTab from "./AnalysisTab";
 import NotesTab from "./NotesTab";
 import VersionsTab from "./VersionsTab";
 import ExportModal from "./ExportModal";
+import ReferencesModal from "./ReferencesModal";
 
 type TabId = "assistant" | "logic" | "aoi" | "tags" | "checks" | "analysis" | "versions" | "notes";
 type Save = "saved" | "dirty" | "saving" | "error";
@@ -25,6 +26,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
   const [save, setSave] = useState<Save>("saved");
   const [issues, setIssues] = useState<Issue[]>([]);
   const [exporting, setExporting] = useState(false);
+  const [refsOpen, setRefsOpen] = useState(false);
   const [preset, setPreset] = useState<{ scope: "routine" | "aoi"; target: string; n: number } | null>(null);
   const askAi = (scope: "routine" | "aoi", target = "") => { setPreset({ scope, target, n: Date.now() }); setTab("assistant"); };
   // instantané automatique de l'état de l'éditeur avant une opération risquée (IA, renommage global)
@@ -104,6 +106,9 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
               className="w-40 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Modèle d'automate" />
             <input list="plc-version" value={p.plc_version ?? ""} onChange={(e) => patch({ plc_version: e.target.value })} placeholder={VERSION_HINTS[p.vendor].versionLabel}
               className="w-64 bg-transparent outline-none placeholder:text-warn/80 hover:text-ink focus:text-ink" aria-label="Version du logiciel cible" />
+            <button onClick={() => setRefsOpen(true)} className={`flex items-center gap-1 rounded px-1.5 py-0.5 hover:text-ink ${p.format_ref ? "text-ok" : ""}`} title="Références de format : importe un export réel de ta version du logiciel">
+              <BookMarked size={12} /> {p.format_ref ? "Référence active" : "Référence de format"}
+            </button>
             <datalist id="plc-model">{VERSION_HINTS[p.vendor].model.map((m) => <option key={m} value={m} />)}</datalist>
             <datalist id="plc-version">{VERSION_HINTS[p.vendor].version.map((m) => <option key={m} value={m} />)}</datalist>
           </div>
@@ -140,6 +145,7 @@ export default function ProgramView({ initial, onMeta, onOpenSettings }: { initi
         {tab === "versions" && <VersionsTab program={p} onRestored={(c) => { setP((cur) => ({ ...cur, content: c })); latest.current = { ...latest.current, content: c }; }} />}
         {tab === "analysis" && <AnalysisTab program={p} />}
       </div>
+      {refsOpen && <ReferencesModal program={p} onClose={() => setRefsOpen(false)} onSelect={(id) => patch({ format_ref: id })} />}
       {exporting && <ExportModal program={p} onClose={() => setExporting(false)} />}
     </div>
   );

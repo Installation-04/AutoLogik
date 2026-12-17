@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Check, Cpu, Send, Sparkles, AlertTriangle, User, X } from "lucide-react";
+import { Bot, Check, Cpu, Send, Sparkles, AlertTriangle, User, X, Paperclip, Wand2 } from "lucide-react";
 import { api } from "../api";
-import type { ChatMsg, Content, Issue, Program, Settings } from "../types";
+import type { ChatMsg, Content, ExtractedDoc, Issue, Program, Settings } from "../types";
 import { Spinner, useToast } from "../components/ui";
 
 const SUGGESTIONS: Record<string, string[]> = {
@@ -23,6 +23,10 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
   const [cfg, setCfg] = useState<Settings | null>(null);
   const [scope, setScope] = useState<Scope>("program");
   const [target, setTarget] = useState("");
+  const [docs, setDocs] = useState<{ name: string; text: string }[]>([]);
+  const [structured, setStructured] = useState(false);
+  const [questions, setQuestions] = useState<string[]>([]);
+  const fileIn = useRef<HTMLInputElement>(null);
   useEffect(() => { if (preset) { setScope(preset.scope); setTarget(preset.target); } }, [preset]);
   const end = useRef<HTMLDivElement>(null);
   const chat = program.chat;
@@ -39,9 +43,33 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
   const configured = !!cfg?.ai_model;
   const local = cfg?.ai_provider === "ollama" || cfg?.ai_provider === "custom";
 
+  async function attach(files: FileList | null) {
+    if (!files) return;
+    for (const f of Array.from(files)) {
+      try { const d = await api.upload<ExtractedDoc>("/api/documents/extract", f); setDocs((x) => [...x, { name: d.name, text: d.text }]); setStructured(false); }
+      catch (e) { toast("err", `${f.name} : ${e instanceof Error ? e.message : String(e)}`); }
+    }
+    if (fileIn.current) fileIn.current.value = "";
+  }
+
+  /** Met la demande en forme (sections claires) à partir du texte, des documents joints et du programme. Sans appel à l'IA. */
+  async function structure(text: string) {
+    const r = await api.post<{ brief: string; questions: string[] }>(`/api/programs/${program.id}/brief`, { prompt: text, scope, target: scope === "program" ? "" : target, content: program.content, spec: program.spec, attachments: docs });
+    setQuestions(r.questions);
+    return r.brief;
+  }
+
+  async function doStructure() {
+    if (!input.trim() && docs.length === 0) return;
+    try { setInput(await structure(input)); setStructured(true); setDocs([]); }
+    catch (e) { toast("err", e instanceof Error ? e.message : String(e)); }
+  }
+
   async function send(text: string) {
     text = text.trim();
     if (!text || busy) return;
+    if (docs.length) { try { text = await structure(text); setDocs([]); } catch (e) { toast("err", e instanceof Error ? e.message : String(e)); return; } }
+    setStructured(false);
     const withUser: ChatMsg[] = [...chat, { role: "user", content: text }];
     onPatch({ chat: withUser });
     setInput("");
@@ -135,8 +163,21 @@ export default function AssistantTab({ program, onPatch, onApply, onOpenSettings
             </select>
           )}
         </div>
+        {(docs.length > 0 || questions.length > 0) && (
+          <div className="mb-2 space-y-1.5 text-[12px]">
+            {docs.length > 0 && <div className="flex flex-wrap items-center gap-1.5">{docs.map((d, i) => (
+              <span key={i} className="flex items-center gap-1 rounded-full border border-line bg-panel px-2.5 py-0.5"><Paperclip size={11} />{d.name}<button aria-label="Retirer" onClick={() => setDocs(docs.filter((_, k) => k !== i))}><X size={11} /></button></span>
+            ))}<span className="text-muted">Les documents seront structurés avec ta demande.</span></div>}
+            {questions.length > 0 && structured && <details className="rounded-lg border border-warn/40 bg-warn/5 px-3 py-1.5"><summary className="cursor-pointer text-warn">{questions.length} point(s) à confirmer dans la demande</summary><ul className="mt-1 list-disc pl-5 text-muted">{questions.map((q) => <li key={q}>{q}</li>)}</ul></details>}
+          </div>
+        )}
         <div className="card flex items-end gap-2 p-2 focus-within:border-brand/60">
-          <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={2} disabled={busy} placeholder={chat.length ? "Demande une modification… (Ctrl+Entrée pour envoyer)" : "Ex. : moteur de pompe avec démarrage retardé de 5 s et défaut thermique…"}
+          <input ref={fileIn} type="file" multiple hidden accept=".pdf,.docx,.xlsx,.txt,.csv,.md" onChange={(e) => attach(e.target.files)} />
+          <div className="flex flex-col gap-1">
+            <button className="icon-btn" onClick={() => fileIn.current?.click()} title="Joindre un devis / cahier des charges (PDF, DOCX, XLSX, TXT)" aria-label="Joindre un document"><Paperclip size={15} /></button>
+            <button className="icon-btn" onClick={doStructure} disabled={busy || (!input.trim() && docs.length === 0)} title="Structurer la demande : objectif, plateforme, portée, documents, contraintes, livrable, points à confirmer" aria-label="Structurer la demande"><Wand2 size={15} /></button>
+          </div>
+          <textarea value={input} onChange={(e) => { setInput(e.target.value); setStructured(false); }} rows={structured ? 10 : 2} disabled={busy} placeholder={chat.length ? "Demande une modification… (Ctrl+Entrée pour envoyer)" : "Ex. : moteur de pompe avec démarrage retardé de 5 s et défaut thermique…"}
             onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(input); } }}
             className="max-h-40 min-h-[44px] flex-1 resize-none bg-transparent px-2 py-1.5 text-[13.5px] outline-none placeholder:text-muted/60" />
           <button className="btn btn-primary !h-9" onClick={() => send(input)} disabled={busy || !input.trim() || !configured} aria-label="Envoyer"><Send size={15} /></button>

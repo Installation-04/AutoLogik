@@ -10,7 +10,7 @@
 <p align="center">
   <a href="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml"><img alt="CI" src="https://github.com/Installation-04/AutoLogik/actions/workflows/ci.yml/badge.svg"></a>
   <a href="https://github.com/Installation-04/AutoLogik/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Installation-04/AutoLogik?label=version&color=f5a524"></a>
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-f5a524"></a>
+  <a href="LICENSE"><img alt="License: AGPL-3.0" src="https://img.shields.io/badge/license-AGPL--3.0-f5a524"></a>
   <img alt="Windows" src="https://img.shields.io/badge/Windows-.exe-0078D6?logo=windows&logoColor=white">
 </p>
 
@@ -108,6 +108,16 @@ Upload the document, get a summary of the scope, questions for the customer and 
 
 ![Quote analysis](docs/screenshots/11-quote.png)
 
+### Structured requests for the AI
+
+Attach a quote or spec (PDF, DOCX, XLSX, TXT) and click the wand: AutoLogik turns your free-form request, the documents, the target controller/version, the scope and the current program into a **structured brief** (objective, platform, scope, current program, documents, constraints, deliverable, points to confirm). You can read and edit it before sending. It does not call the AI and works without a key.
+
+![Structured brief](docs/screenshots/17-structured-brief.png)
+
+### Format references (your software version)
+
+The exact file structure depends on the vendor software version, and we cannot check every version. Import a small **real export from your version** (an L5X from Studio 5000, a PLCopen XML from Machine Expert, an SCL source from TIA Portal) as a *format reference*. AutoLogik analyses it (header, schema/software revision, export options, element and attribute structure, sample elements), reuses the L5X header values in its exports, shows a **comparison** between what it generates and what your software wrote, and passes the summary to the AI as context. Only the analysis is stored, not the file. The reference does not make the exporter rewrite its own structure: differences are reported so you can test them, not silently fixed.
+
 ### Manual edits after the AI
 
 Not happy with what the AI produced? Everything stays editable: the code editor, tags, AOI parameters, and in the ladder preview each rung can be moved, edited (with its comment), deleted, or added with the buttons on its header. The preview updates immediately; AI proposals can be undone.
@@ -116,7 +126,7 @@ Not happy with what the AI produced? Everything stays editable: the code editor,
 
 ### Ladder simulator
 
-Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).
+Works on ladder, FBD and structured text (ST/SCL, so Siemens and Schneider programs too), including your own AOIs / function blocks with their internal state. Force inputs, watch the power flow turn green, and see timers and counters advance (a simplified scan model, not a controller emulator — see [compatibility notes](docs/compatibility.md)).
 
 ![Ladder simulator](docs/screenshots/14-simulator.png)
 
@@ -160,4 +170,4 @@ Roadmap: validate the formats with real exports, native ladder for Siemens (LAD)
 
 ## License
 
-[MIT](LICENSE). AutoLogik is not a substitute for the vendors' software or for a functional-safety validation; it comes with no warranty.
+[GNU AGPL-3.0](LICENSE) (copyright 2026 AutoLogik contributors). You are free to use, study and modify AutoLogik, but any copy or modified version you distribute, or offer to users over a network, must stay under the same license with its complete source code available. Versions published before this change (v3.0.0 to v3.1.x) were released under the MIT license and remain available under it for those who received them. AutoLogik is not a substitute for the vendors' software or for a functional-safety validation; it comes with no warranty.

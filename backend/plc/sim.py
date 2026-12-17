@@ -1,6 +1,6 @@
 """Simulateur de ladder (Logix texte) : balayage d'automate déterministe, temporisateurs/compteurs, AOI ladder.
 
-Sans état côté serveur : le client renvoie l'état à chaque pas. Seul le ladder est simulé (ST et FBD sont ignorés avec un avertissement).
+Sans état côté serveur : le client renvoie l'état à chaque pas. Ladder, texte structuré (ST/SCL), FBD (converti en ST) et AOI / blocs fonction (appelés depuis n'importe quel langage) sont simulés.
 Approximation de la sémantique Logix (voir docs/compatibility.md) : ce n'est pas un émulateur de contrôleur.
 """
 import ast
@@ -69,7 +69,7 @@ def _to_python(expr: str) -> str:
 @dataclass
 class _Ctx:
     prefix: str = ""
-    names: set = field(default_factory=set)   # noms locaux (AOI) ; vide = portée programme
+    aoi: AOI | None = None                    # AOI en cours d'exécution (portée locale) ; None = portée programme
 
 
 class Simulator:
@@ -195,11 +195,29 @@ class Simulator:
         return self._parsed[ctx_key]
 
     def _run(self, r: Routine, ctx: _Ctx, depth: int, key: str) -> None:
-        if r.language != "RLL":
-            self._warn(f"lang:{r.name}", f"Routine « {r.name} » ({r.language}) non simulée : seul le ladder l'est.")
-            return
         if depth > _MAX_DEPTH:
-            self._warn("depth", "Appels JSR trop profonds (récursion ?) : exécution interrompue.")
+            self._warn("depth", "Appels imbriqués trop profonds (récursion ?) : exécution interrompue.")
+            return
+        if r.language == "ST":
+            from backend.plc import st_sim
+            st_sim.run_code(self, r.name, r.code, ctx, "st:" + key, depth)
+            return
+        if r.language == "FBD":
+            from backend.plc import fbd, st_sim
+            ck = "fbd:" + key
+            if ck not in self._parsed:
+                try:
+                    st_text, warns = fbd.to_st(r.code, self.content.aois)
+                except ValueError as exc:
+                    st_text, warns = None, [str(exc)]
+                for w in warns:
+                    self._warn(f"fbd:{r.name}:{w}", f"FBD « {r.name} » : {w}")
+                self._parsed[ck] = st_text
+            if self._parsed[ck] is not None:
+                st_sim.run_code(self, r.name, self._parsed[ck], ctx, "st:" + ck, depth)   # le FBD est converti en texte structuré, puis exécuté
+            return
+        if r.language != "RLL":
+            self._warn(f"lang:{r.name}", f"Routine « {r.name} » ({r.language}) non simulée.")
             return
         for rung in self._rungs(r, key):
             if "error" in rung:
@@ -299,9 +317,10 @@ class Simulator:
                 self._set(arg(0), self._expr(arg(1), ctx), ctx)
             return pin
         if name == "JSR":
-            sub = self.routines.get(arg(0).lower()) if not ctx.prefix else None
+            pool = {x.name.lower(): x for x in ctx.aoi.routines} if ctx.aoi else self.routines
+            sub = pool.get(arg(0).lower())
             if pin and sub is not None:
-                self._run(sub, ctx, depth + 1, sub.name.lower())
+                self._run(sub, ctx, depth + 1, (f"aoi:{ctx.aoi.name.lower()}:" if ctx.aoi else "") + sub.name.lower())
             elif pin:
                 self._warn(f"jsr:{arg(0)}", f"JSR : routine « {arg(0)} » introuvable.")
             return pin
@@ -378,23 +397,40 @@ class Simulator:
         n["info"] = [f"ACC {st[k + '.acc']} / PRE {st[k + '.pre']}", "DN=" + str(int(st[k + ".dn"]))]
         return pin
 
+    def type_of(self, name: str, ctx: _Ctx) -> str:
+        """Type déclaré de la variable `name` (premier segment) dans la portée courante : locale/paramètre d'AOI ou tag du programme."""
+        first = re.split(r"[.\[]", name.strip())[0].lower()
+        if ctx.aoi:
+            for v in [*ctx.aoi.parameters, *ctx.aoi.locals]:
+                if v.name.lower() == first:
+                    return re.sub(r"\[.*\]$", "", v.data_type.strip()).upper()
+            return ""
+        return re.sub(r"\[.*\]$", "", self.types.get(first, "")).upper()
+
+    def aoi_main(self, a: AOI) -> Routine | None:
+        return next((r for r in a.routines if r.is_main), a.routines[0] if a.routines else None)
+
+    def call_aoi(self, a: AOI, inst_key: str, inputs: dict[str, object], depth: int) -> None:
+        """Exécute l'AOI / le bloc fonction `a` pour l'instance `inst_key` (état conservé d'un balayage à l'autre)."""
+        main = self.aoi_main(a)
+        if main is None:
+            return
+        pre = inst_key + "."
+        for name, v in inputs.items():
+            if pre + name.lower() not in self.forced:
+                self.state[pre + name.lower()] = v
+        self._run(main, _Ctx(prefix=pre, aoi=a), depth + 1, f"aoi:{a.name.lower()}")
+
     def _aoi(self, n: dict, pin: bool, ctx: _Ctx, depth: int) -> bool:
         a = self.aois.get(n["name"].lower())
         args = n["args"]
-        if not args or ctx.prefix:
-            if ctx.prefix:
-                self._warn("aoi-nest", "AOI appelée depuis une AOI : non simulée.")
+        if not args:
             return pin
-        inst = args[0].strip()
-        pre = self._key(inst, ctx) + "."
-        main = next((r for r in a.routines if r.is_main), a.routines[0] if a.routines else None)
-        if main is None:
-            return pin
+        pre = self._key(args[0].strip(), ctx) + "."
         if pin:
-            for i, p in enumerate(a.parameters):
-                if i + 1 < len(args) and p.usage in ("input", "inout") and args[i + 1].strip():
-                    self.state[pre + p.name.lower()] = self._val(args[i + 1], ctx)
-            self._run(main, _Ctx(prefix=pre), depth + 1, f"aoi:{a.name.lower()}")
+            ins = {p.name: self._val(args[i + 1], ctx) for i, p in enumerate(a.parameters)
+                   if i + 1 < len(args) and p.usage in ("input", "inout") and args[i + 1].strip()}
+            self.call_aoi(a, pre[:-1], ins, depth)
             for i, p in enumerate(a.parameters):
                 if i + 1 < len(args) and p.usage in ("output", "inout") and args[i + 1].strip():
                     self._set(args[i + 1], self.state.get(pre + p.name.lower(), 0), ctx)

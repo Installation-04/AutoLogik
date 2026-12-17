@@ -41,3 +41,5 @@ def init_db() -> None:
         for col in ("plc_model", "plc_version"):
             if col not in cols:
                 cx.execute(text(f"ALTER TABLE programs ADD COLUMN {col} VARCHAR(60) NOT NULL DEFAULT ''"))
+        if "format_ref" not in cols:
+            cx.execute(text("ALTER TABLE programs ADD COLUMN format_ref VARCHAR(32) NOT NULL DEFAULT ''"))

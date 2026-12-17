@@ -26,8 +26,12 @@ If an import fails, open an issue with the software version, the exact error mes
 
 The simulator (Logic tab → **Simulate**) runs a simplified scan model of the neutral ladder text: rungs top to bottom, branches as OR, contacts, compares, coils (`OTE/OTL/OTU`), `ONS/OSR/OSF`, timers (`TON/TOF/RTO`), counters (`CTU/CTD`), `MOV/ADD/SUB/MUL/DIV/MOD/NEG/ABS/SQR/CPT`, `JSR/RET` and ladder AOIs called from a rung. It is **not** a controller emulator.
 
-- Ladder only; ST and FBD routines are skipped with a warning. Unknown instructions are treated as a pass-through (a warning says so).
+- Ladder, structured text (ST/SCL) and FBD are simulated (FBD networks are converted to structured text with the same converter used for Siemens/Schneider export, then run in text order). User AOIs / function blocks are simulated whichever language calls them (ladder, FBD or ST, with named `:=` / `=>` arguments) and whichever language their body uses; each instance keeps its own state, nested calls and `JSR` inside an AOI work. `EnableIn/EnableOut`, prescan logic and AOI `Pre/Post-scan` routines are not simulated. ST covers assignments, `IF/ELSIF/CASE/FOR/WHILE/REPEAT`, common functions and the `TON/TOF/TP/CTU/CTD/R_TRIG/F_TRIG/RS/SR` blocks; anything else (user function blocks, pointers, structures) is reported and not executed. Unknown instructions are treated as a pass-through (a warning says so).
 - Time advances by a fixed step per scan (10 ms to 1 s); there is no task scheduling, prescan, fault handling or real I/O.
 - `CTD` semantics are approximate. Timer/counter behaviour follows the usual description of Logix instructions, not a test against a real controller.
 - Use it to check the logic you wrote; do not rely on it to validate a machine's safety behaviour.
 - Test scenarios (`set`, `wait`, `expect`, `force`, `unforce`, `reset`) run on the same model, so they share these limits. A passing scenario shows the logic matches what you wrote, not that the machine behaves safely.
+
+## Format references
+
+A reference is the analysis of a real file you export from your software version. What it changes: for L5X exports, `SchemaRevision`, `SoftwareRevision` and `ExportOptions` are taken from it; the comparison lists attributes and elements that differ from the reference; the AI receives a short summary. What it does **not** do: it does not rewrite the exporter's structure for each version, and the comparison only knows what your (usually small) reference file contains, so an "absent from reference" item is informational. The reference-matching code was tested with a hand-written sample file, not with real exports from every software version.

@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from backend import backup, config
 from backend.database import init_db
 from backend.plc.ir import VENDORS
-from backend.routers import ai, backups, exchange, library, settings, tools, versions
+from backend.routers import ai, backups, exchange, library, references, settings, tools, versions
 
 log = logging.getLogger("autologik")
 
@@ -39,6 +39,7 @@ app = FastAPI(title="AutoLogik", description="Programmation d'automates assisté
 app.include_router(library.router, prefix="/api", tags=["bibliothèque"])
 app.include_router(exchange.router, prefix="/api", tags=["import/export"])
 app.include_router(versions.router, prefix="/api", tags=["versions"])
+app.include_router(references.router, prefix="/api", tags=["références"])
 app.include_router(tools.router, prefix="/api", tags=["outils"])
 app.include_router(ai.router, prefix="/api", tags=["ia"])
 app.include_router(settings.router, prefix="/api/settings", tags=["paramètres"])

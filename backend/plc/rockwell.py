@@ -167,20 +167,23 @@ def _aoi_xml(a: AOI, revision: str, use: str) -> str:
             "</AddOnInstructionDefinition>")
 
 
-def to_aoi_l5x(a: AOI, revision: str = "32.00", controller: str = "Controller") -> str:
+_EXPORT_OPTIONS = "NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans"
+
+
+def to_aoi_l5x(a: AOI, revision: str = "32.00", controller: str = "Controller", schema: str = "1.0", export_options: str = _EXPORT_OPTIONS) -> str:
     """Export d'une seule AOI : Studio 5000 → clic droit sur Add-On Instructions → Import Add-On Instruction…"""
     export_date = datetime.now().strftime("%a %b %d %H:%M:%S %Y")
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        f'<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision={quoteattr(revision)} TargetName={quoteattr(a.name)} '
+        f'<RSLogix5000Content SchemaRevision={quoteattr(schema)} SoftwareRevision={quoteattr(revision)} TargetName={quoteattr(a.name)} '
         f'TargetType="AddOnInstructionDefinition" ContainsContext="true" Owner="AutoLogik" ExportDate={quoteattr(export_date)} '
-        'ExportOptions="NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">\n'
+        f'ExportOptions={quoteattr(export_options)}>\n'
         f'<Controller Use="Context" Name={quoteattr(controller)}>\n<DataTypes Use="Context"/>\n'
         f'<AddOnInstructionDefinitions Use="Context">{_aoi_xml(a, revision, "Target")}</AddOnInstructionDefinitions>\n'
         '</Controller>\n</RSLogix5000Content>\n')
 
 
-def to_l5x(program_name: str, content: ProgramContent, revision: str = "32.00", controller: str = "Controller") -> str:
+def to_l5x(program_name: str, content: ProgramContent, revision: str = "32.00", controller: str = "Controller", schema: str = "1.0", export_options: str = _EXPORT_OPTIONS) -> str:
     main = content.main_routine()
     export_date = datetime.now().strftime("%a %b %d %H:%M:%S %Y")
     tags = "".join(_tag_xml(t) for t in content.tags)
@@ -191,9 +194,9 @@ def to_l5x(program_name: str, content: ProgramContent, revision: str = "32.00", 
                     + "</AddOnInstructionDefinitions>\n")
     return (
         '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-        f'<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision={quoteattr(revision)} TargetName={quoteattr(program_name)} '
+        f'<RSLogix5000Content SchemaRevision={quoteattr(schema)} SoftwareRevision={quoteattr(revision)} TargetName={quoteattr(program_name)} '
         f'TargetType="Program" ContainsContext="true" Owner="AutoLogik" ExportDate={quoteattr(export_date)} '
-        'ExportOptions="NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">\n'
+        f'ExportOptions={quoteattr(export_options)}>\n'
         f'<Controller Use="Context" Name={quoteattr(controller)}>\n'
         + aoi_defs +
         '<Programs Use="Context">\n'

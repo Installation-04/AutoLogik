@@ -18,7 +18,7 @@ router = APIRouter()
 
 def _prog_out(p: Program, full: bool = True) -> dict:
     base = {"id": p.id, "folder_id": p.folder_id, "name": p.name, "vendor": p.vendor, "description": p.description,
-            "plc_model": p.plc_model, "plc_version": p.plc_version, "updated_at": p.updated_at.isoformat() + "Z"}
+            "plc_model": p.plc_model, "plc_version": p.plc_version, "format_ref": p.format_ref, "updated_at": p.updated_at.isoformat() + "Z"}
     if full:
         base |= {"spec": p.spec, "content": ProgramContent.model_validate(json.loads(p.content)).model_dump(),  # complète les champs absents des anciens enregistrements
                   "chat": json.loads(p.chat),
@@ -137,6 +137,7 @@ class ProgramPatch(BaseModel):
     spec: str | None = None
     plc_model: str | None = Field(default=None, max_length=60)
     plc_version: str | None = Field(default=None, max_length=30)
+    format_ref: str | None = Field(default=None, max_length=32)
     content: ProgramContent | None = None
     chat: list[dict] | None = None
     folder_id: str | None = None
@@ -146,10 +147,10 @@ class ProgramPatch(BaseModel):
 @router.patch("/programs/{pid}")
 def patch_program(pid: str, data: ProgramPatch, db: Session = Depends(get_db)):
     p = _get(db, pid)
-    for f in ("name", "vendor", "description", "spec", "plc_model", "plc_version"):
+    for f in ("name", "vendor", "description", "spec", "plc_model", "plc_version", "format_ref"):
         v = getattr(data, f)
         if v is not None:
-            setattr(p, f, v.strip() if f in ("name", "plc_model", "plc_version") else v)
+            setattr(p, f, v.strip() if f in ("name", "plc_model", "plc_version", "format_ref") else v)
     if data.content is not None:
         p.content = data.content.model_dump_json()
     if data.chat is not None:
@@ -173,7 +174,7 @@ def delete_program(pid: str, db: Session = Depends(get_db)):
 def duplicate_program(pid: str, db: Session = Depends(get_db)):
     src = _get(db, pid)
     p = Program(name=f"{src.name} (copie)", vendor=src.vendor, folder_id=src.folder_id, description=src.description,
-                spec=src.spec, plc_model=src.plc_model, plc_version=src.plc_version, content=src.content)
+                spec=src.spec, plc_model=src.plc_model, plc_version=src.plc_version, format_ref=src.format_ref, content=src.content)
     db.add(p)
     db.commit()
     return _prog_out(p)

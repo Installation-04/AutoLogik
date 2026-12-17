@@ -138,3 +138,41 @@ def test_io_list_import_rename_and_doc(client):
     html = client.get(f"/api/programs/{p['id']}/export/doc")
     assert html.status_code == 200 and "<script>x</script>" not in html.text and "&lt;script&gt;" in html.text and "Références croisées" in html.text
     assert "Doc &lt;1&gt;" in html.text
+
+
+L5X_REF = b"""<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<RSLogix5000Content SchemaRevision="1.0" SoftwareRevision="35.00" TargetName="Ref" TargetType="Program" ContainsContext="true" ExportOptions="References NoRawData L5KData DecoratedData Context Dependencies ForceProtectedEncoding AllProjDocTrans">
+<Controller Use="Context" Name="C" ProcessorType="1756-L83E" MajorRev="35">
+<Programs Use="Context"><Program Use="Target" Name="Ref" MainRoutineName="Main"><Tags Use="Context"><Tag Name="A" TagType="Base" DataType="BOOL" Radix="Decimal" Constant="false" ExternalAccess="Read/Write"/></Tags>
+<Routines Use="Context"><Routine Name="Main" Type="RLL"><RLLContent><Rung Number="0" Type="N"><Text><![CDATA[XIC(A)OTE(A);]]></Text></Rung></RLLContent></Routine></Routines></Program></Programs></Controller></RSLogix5000Content>"""
+
+
+def test_format_reference_flow(client):
+    r = client.post("/api/references?vendor=rockwell", files={"file": ("ref.L5X", L5X_REF)})
+    assert r.status_code == 201
+    ref = r.json()
+    assert ref["software_revision"] == "35.00" and ref["kind"] == "l5x" and "/RSLogix5000Content/Controller/Programs/Program/Tags/Tag" in ref["paths"]
+    p = client.post("/api/programs", json={"name": "T", "vendor": "rockwell", "content": {"tags": [{"name": "A", "data_type": "BOOL"}], "routines": [{"name": "Main", "language": "RLL", "code": "XIC(A)OTE(A);", "is_main": True}]}}).json()
+    client.patch(f"/api/programs/{p['id']}", json={"format_ref": ref["id"]})
+    body = client.get(f"/api/programs/{p['id']}/export/l5x").text
+    assert 'SoftwareRevision="35.00"' in body and "References NoRawData" in body      # repris de la référence
+    chk = client.get(f"/api/programs/{p['id']}/export-check/l5x").json()
+    assert chk["available"] and any("MajorRev" in i["text"] or "ProcessorType" in i["text"] for i in chk["items"])
+    assert client.get(f"/api/programs/{p['id']}").json()["format_ref"] == ref["id"]
+    client.delete(f"/api/references/{ref['id']}")
+    assert client.get(f"/api/programs/{p['id']}").json()["format_ref"] == ""
+
+
+def test_reference_rejects_doctype(client):
+    r = client.post("/api/references", files={"file": ("x.xml", b'<!DOCTYPE a [<!ENTITY b "c">]><a/>')})
+    assert r.status_code == 422
+
+
+def test_structured_brief(client):
+    p = client.post("/api/programs", json={"name": "B", "vendor": "siemens", "plc_model": "S7-1500", "plc_version": "V18"}).json()
+    r = client.post(f"/api/programs/{p['id']}/brief", json={"prompt": "Convoyeur avec un moteur et un détecteur", "attachments": [{"name": "devis.pdf", "text": "Le moteur démarre après 5 s. Arrêt d'urgence NF."}]})
+    assert r.status_code == 200
+    d = r.json()["brief"]
+    assert "## Objectif" in d and "S7-1500 V18" in d and "## Document fourni : devis.pdf" in d and "## Livrable attendu" in d
+    assert "Arrêt d'urgence / sécurité" not in " ".join(r.json()["questions"])   # le devis en parle
+    assert "Défauts et alarmes" in " ".join(r.json()["questions"])              # absent partout → question
